@@ -69,6 +69,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Cache Android build-tools
         uses: actions/cache@v4
@@ -127,9 +129,9 @@ jobs:
 
       - name: Verify APK structure, Tcl hooks and signature
         shell: bash
-        env:
-          APKSIGNER: ${{ env.ANDROID_HOME }}/build-tools/36.0.0/apksigner
-        run: bash scripts/verify-apk.sh dist/wishdroid-tcltk-9.1.0-arm64.apk
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner" \
+            bash scripts/verify-apk.sh dist/wishdroid-tcltk-9.1.0-arm64.apk
 
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
