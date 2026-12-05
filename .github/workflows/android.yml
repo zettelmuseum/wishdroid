@@ -61,6 +61,46 @@ jobs:
           unzip -tq "$apk"
           cp "$apk" dist/wishdroid-tcltk-9.1.0-arm64.apk
 
+      - name: Cache Apktool
+        uses: actions/cache@v4
+        with:
+          path: .cache/apktool
+          key: ${{ runner.os }}-wishdroid-apktool-2.10.0
+
+      - name: Install Apktool
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/apktool
+          jar=.cache/apktool/apktool_2.10.0.jar
+          if [[ ! -s "$jar" ]]; then
+            curl --fail --location --retry 5 --retry-all-errors \\
+              https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar \\
+              --output "$jar"
+          fi
+          echo "APKTOOL_JAR=$PWD/$jar" >> "$GITHUB_ENV"
+
+      - name: Add Android Tcl file associations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/wishdroid-decode"
+          java -jar "$APKTOOL_JAR" d -f -s \\
+            dist/wishdroid-tcltk-9.1.0-arm64.apk \\
+            -o "$RUNNER_TEMP/wishdroid-decode"
+          python3 scripts/patch-file-associations.py \\
+            "$RUNNER_TEMP/wishdroid-decode/AndroidManifest.xml"
+          python3 scripts/verify-file-associations.py \\
+            "$RUNNER_TEMP/wishdroid-decode/AndroidManifest.xml"
+          java -jar "$APKTOOL_JAR" b \\
+            "$RUNNER_TEMP/wishdroid-decode" \\
+            -o "$RUNNER_TEMP/wishdroid-associated.apk"
+          mv "$RUNNER_TEMP/wishdroid-associated.apk" \\
+            dist/wishdroid-tcltk-9.1.0-arm64.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree \\
+            dist/wishdroid-tcltk-9.1.0-arm64.apk AndroidManifest.xml \\
+            | grep -E 'AndroWishLauncher|android.intent.action.(VIEW|SEND)|application/x-tcl|\\.tcl|\\.wish'
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -163,7 +203,7 @@ jobs:
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: wishdroid-tcltk-9.1.0-arm64-imefix
+          name: wishdroid-tcltk-9.1.0-arm64-fileopen
           path: dist/wishdroid-tcltk-9.1.0-arm64.apk
           if-no-files-found: error
           compression-level: 0
@@ -173,13 +213,14 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## WishDroid — Android keyboard fix"
+            echo "## WishDroid — Android Tcl file opening"
             echo
             echo "- Tcl/Tk: 9.1.0"
             echo "- Android ABI: arm64-v8a"
             echo "- Package: tk.tcl.wish.tcl91"
             echo "- Upstream: johnbuckman/androwish-tcl91 v1.0b2"
-            echo "- Fix: registers the existing native sdltk command in the Tk interpreter; Console and text widgets call it directly"
+            echo "- Android file handling: .tcl/.wish files open in AndroWishLauncher via VIEW; application/x-tcl via VIEW/SEND"
+            echo "- Keyboard: registers the existing native sdltk command in the Tk interpreter"
             echo "- Native libraries: 84 upstream plus one small ARM64 registration shim"
             echo "- Upstream APK SHA-256: `$UPSTREAM_APK_SHA256`"
             echo

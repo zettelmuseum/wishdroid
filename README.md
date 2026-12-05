@@ -18,6 +18,14 @@ interpreter with windows and widgets, not a command-line-only Tcl shell.
 The app opens to an interactive Tcl console. Tk scripts can create native
 SDL-backed windows and standard Tk widgets.
 
+Android file managers can open `.tcl` and `.wish` files directly with
+WishDroid. Use **Open with → WishDroid** (or set it as the default app).
+The launcher receives Android `ACTION_VIEW` intents for file/content URIs;
+files shared with the explicit `application/x-tcl` MIME type are supported
+through `ACTION_VIEW` and `ACTION_SEND`. The Tcl script is passed through
+AndroWish's existing launcher mechanism; no separate editor or file browser
+is added.
+
 ## Android soft-keyboard fix
 
 The pinned upstream APK contains the SDL backend and the native
