@@ -16,42 +16,56 @@ interpreter with windows and widgets, not a command-line-only `tclsh`.
 - **Upstream build:** AndroWish Tcl/Tk 9.1.0, release `v1.0b2`
 
 The app opens to an interactive Tcl console. Tk scripts can create native
-SDL-backed windows and standard Tk widgets. It installs alongside the original
-AndroWish package.
+SDL-backed windows and standard Tk widgets.
+
+## Android soft-keyboard fix
+
+The upstream APK shipped Tk 9.1's stock `text.tcl`, `entry.tcl` and
+`ttk/entry.tcl` scripts without the SDL text-input callbacks used by the
+Android backend. A tap could move the Tk insertion cursor and set focus, but
+never called `sdltk textinput`, so Android's on-screen keyboard was not asked
+to appear.
+
+The packaging workflow restores the missing focus-to-SDL hooks for Tk Text,
+Entry and Ttk Entry widgets. In particular, tapping the Tcl console now asks
+SDL to open Android's soft keyboard and places the input rectangle at the
+insertion cursor.
 
 ## Get the APK
 
-Run **Actions → Android package** in this repository. The workflow validates
-the pinned upstream APK, then publishes it as the artifact
-`wishdroid-tcltk-9.1.0-arm64`.
+Run **Actions → Android package** in this repository. Download the artifact
+`wishdroid-tcltk-9.1.0-arm64-imefix` from the successful workflow run.
 
-The workflow pins both the exact upstream release URL and SHA-256 digest. It
-caches the APK itself, which is the only external build input in this
-packaging workflow. A cache hit is still checksum- and ZIP-validated.
+**First installation of this patched build:** it is signed with the WishDroid
+CI key, not the original upstream release key. Android therefore will not
+install it as an update over the original `tk.tcl.wish.tcl91` APK. Uninstall
+the previous upstream-signed copy first, then install this artifact. Main
+branch builds reuse the signing key stored in the GitHub Actions cache, so
+subsequent builds can update the patched installation while that cache remains
+available.
 
-## Important build provenance
+## Build provenance and caching
 
 The upstream Tcl/Tk 9.1.0 Android port is
 [johnbuckman/androwish-tcl91](https://github.com/johnbuckman/androwish-tcl91).
 That public repository contains the port documentation and native build
-configuration, but not the complete AndroWish/Tcl/Tk source build tree. Its
-documented build also depends on a manually prepared AndroWish SDL/Tk graft.
+configuration, but not the complete AndroWish/Tcl/Tk source build tree.
 
-For that reason, this initial repository workflow **does not claim to compile
-the native interpreter from source**. It reproducibly fetches and verifies the
-upstream-built APK rather than presenting an incomplete source-build script as
-a working build. The pinned release is the actual Android Tcl/Tk 9.1.0 app.
+This workflow does **not** claim to compile the native interpreter from source.
+It checksum-verifies the upstream-built APK, patches the Tcl/Tk script assets,
+aligns and signs the result, and verifies the APK signature and native payload.
+It caches the pinned upstream APK, Android build-tools and the CI signing key.
 
 ## Known upstream limitations
 
 This is upstream beta release 1.0b2. The upstream release notes report that
 some optional packages still do not load (including nsf/nx/XOTcl, Itcl/Itk,
 Thread, Tclx, Ffidl and Tix); some other extensions still have Tcl 9
-`int*`/ `Tcl_Size*` compatibility issues. Tktable is disabled. See the
+`int*`/`Tcl_Size*` compatibility issues. Tktable is disabled. See the
 [upstream release notes](https://github.com/johnbuckman/androwish-tcl91/releases/tag/v1.0b2).
 
 ## Source and licenses
 
-WishDroid is a distribution/verification wrapper around the upstream app, not
-a claim of authorship of AndroWish or Tcl/Tk. See the upstream project's
+WishDroid is a distribution/patch wrapper around the upstream app, not a claim
+of authorship of AndroWish or Tcl/Tk. See the upstream project's
 [license and notices](https://github.com/johnbuckman/androwish-tcl91).
