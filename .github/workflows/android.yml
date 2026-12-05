@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/wishdroid
-          key: ${{ runner.os }}-wishdroid-tcltk-9.1.0-v1.0b2-${{ env.UPSTREAM_APK_SHA256 }}
+          key: ${{ runner.os }}-wishdroid-tcltk-9.1.0-v1.0b2-e0e91ad91186f415223f7998b23187a9ed006115da3ba7cf419b1b835f8ad80f
           restore-keys: |
             ${{ runner.os }}-wishdroid-tcltk-9.1.0-
 
