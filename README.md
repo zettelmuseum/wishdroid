@@ -25,11 +25,12 @@ ttk/entry.tcl scripts without the SDL text-input callbacks used by the
 Android backend. These callbacks are restored for ordinary Tk Text, Entry
 and Ttk Entry controls.
 
-The interactive Tk Console needs a separate touch binding. Tk implements it
-in a secondary Tcl interpreter, so the Console event now explicitly forwards
-the Android SDL keyboard request through Tk's EvalAttached bridge to the app
-interpreter. The request is made after the tap has moved the insertion cursor,
-and uses that cursor's screen coordinates. It does not depend on the Console's
+The interactive Tk Console needs a separate touch binding because it runs
+in a secondary Tcl interpreter. Its handler first requests SDL text input
+inside the Console interpreter; if that command is unavailable or fails, it
+forwards the request through Tk's EvalAttached bridge to the application
+interpreter. The request runs after the tap has moved the insertion cursor and
+uses that cursor's screen coordinates. It does not depend on the Console's
 copied Text class binding to request the keyboard.
 
 The APK verifier checks the Console-specific binding and forwarding code as
