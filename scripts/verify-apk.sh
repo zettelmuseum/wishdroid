@@ -40,12 +40,8 @@ grep -q 'proc ::tk::TextSetInput {w}' "$tmpdir/text.tcl" || {
   echo "Tk Text SDL input helper is missing." >&2
   exit 1
 }
-grep -Fq '::EvalAttached [list sdltk textinput on $x $y]' "$tmpdir/text.tcl" || {
-  echo "Tk Console does not forward SDL input to the attached app interpreter." >&2
-  exit 1
-}
-grep -Fq 'catch {sdltk textinput on $x $y}' "$tmpdir/text.tcl" || {
-  echo "Tk Text direct SDL input fallback is missing." >&2
+grep -Fq 'catch {sdltk textinput 1 $x $y}' "$tmpdir/text.tcl" || {
+  echo "Tk Text direct SDL input call is missing." >&2
   exit 1
 }
 grep -q '::tk::TextSetInput \$w' "$tmpdir/text.tcl" || {
@@ -62,6 +58,22 @@ grep -q '::tk::TextSetInput \$w' "$tmpdir/ttk-entry.tcl" || {
 }
 grep -Fq 'interp alias {} EvalAttached {} consoleinterp eval' "$tmpdir/console.tcl" || {
   echo "Tk Console attached-interpreter bridge is missing." >&2
+  exit 1
+}
+grep -Fq 'proc ::tk::ConsoleTextInput {w}' "$tmpdir/console.tcl" || {
+  echo "Dedicated Console SDL input procedure is missing." >&2
+  exit 1
+}
+grep -Fq '::EvalAttached [list sdltk textinput 1 $x $y]' "$tmpdir/console.tcl" || {
+  echo "Console SDL keyboard request is not forwarded to the app interpreter." >&2
+  exit 1
+}
+grep -Fq 'bind Console <Button-1>' "$tmpdir/console.tcl" || {
+  echo "Dedicated Console touch binding is missing." >&2
+  exit 1
+}
+grep -Fq 'after idle [list ::tk::ConsoleTextInput %W]' "$tmpdir/console.tcl" || {
+  echo "Console touch binding does not trigger the keyboard request." >&2
   exit 1
 }
 
