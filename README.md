@@ -32,7 +32,7 @@ packaging workflow. A cache hit is still checksum- and ZIP-validated.
 ## Important build provenance
 
 The upstream Tcl/Tk 9.1.0 Android port is
-[ johnbuckman/androwish-tcl91 ](https://github.com/johnbuckman/androwish-tcl91).
+[johnbuckman/androwish-tcl91](https://github.com/johnbuckman/androwish-tcl91).
 That public repository contains the port documentation and native build
 configuration, but not the complete AndroWish/Tcl/Tk source build tree. Its
 documented build also depends on a manually prepared AndroWish SDL/Tk graft.
