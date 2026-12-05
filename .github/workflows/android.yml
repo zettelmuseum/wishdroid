@@ -1,0 +1,90 @@
+name: Android package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wishdroid-android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UPSTREAM_APK_URL: https://github.com/johnbuckman/androwish-tcl91/releases/download/v1.0b2/AndroWish-tcl91-1.0b2-arm64.apk
+  UPSTREAM_APK_SHA256: e0e91ad91186f415223f7998b23187a9ed006115da3ba7cf419b1b835f8ad80f
+  UPSTREAM_APK_SIZE: "32451745"
+
+jobs:
+  package:
+    name: Verify and package Tcl/Tk 9.1.0 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out WishDroid
+        uses: actions/checkout@v4
+
+      # The APK is the only external input to this packaging workflow.
+      # Its cache key includes the pinned content digest, so changing the
+      # upstream binary necessarily creates a new cache entry.
+      - name: Cache pinned upstream APK
+        uses: actions/cache@v4
+        with:
+          path: .cache/wishdroid
+          key: ${{ runner.os }}-wishdroid-tcltk-9.1.0-v1.0b2-${{ env.UPSTREAM_APK_SHA256 }}
+          restore-keys: |
+            ${{ runner.os }}-wishdroid-tcltk-9.1.0-
+
+      - name: Download APK when not cached
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/wishdroid
+          apk=".cache/wishdroid/AndroWish-tcl91-1.0b2-arm64.apk"
+
+          if [[ -f "$apk" ]] && echo "${UPSTREAM_APK_SHA256}  $apk" | sha256sum --check --status; then
+            echo "Using checksum-valid cached APK."
+          else
+            rm -f "$apk"
+            curl --fail --location --retry 5 --retry-all-errors \
+              "$UPSTREAM_APK_URL" --output "$apk"
+          fi
+
+          actual_size="$(stat -c '%s' "$apk")"
+          if [[ "$actual_size" != "$UPSTREAM_APK_SIZE" ]]; then
+            echo "Unexpected APK size: $actual_size (expected $UPSTREAM_APK_SIZE)" >&2
+            exit 1
+          fi
+
+          mkdir -p dist
+          cp "$apk" dist/wishdroid-tcltk-9.1.0-arm64.apk
+
+      - name: Verify digest, APK structure and ABI
+        shell: bash
+        run: bash scripts/verify-apk.sh dist/wishdroid-tcltk-9.1.0-arm64.apk
+
+      - name: Publish APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wishdroid-tcltk-9.1.0-arm64
+          path: dist/wishdroid-tcltk-9.1.0-arm64.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Summarize package
+        shell: bash
+        run: |
+          {
+            echo "## WishDroid package"
+            echo
+            echo "- Tcl/Tk: 9.1.0"
+            echo "- Android ABI: arm64-v8a"
+            echo "- Package: tk.tcl.wish.tcl91"
+            echo "- Upstream: johnbuckman/androwish-tcl91 v1.0b2"
+            echo "- SHA-256: `$UPSTREAM_APK_SHA256`"
+            echo
+            echo "The artifact is a verified upstream APK; this workflow does not compile the native sources."
+          } >> "$GITHUB_STEP_SUMMARY"
