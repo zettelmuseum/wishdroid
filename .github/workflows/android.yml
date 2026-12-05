@@ -74,8 +74,8 @@ jobs:
           mkdir -p .cache/apktool
           jar=.cache/apktool/apktool_2.10.0.jar
           if [[ ! -s "$jar" ]]; then
-            curl --fail --location --retry 5 --retry-all-errors \\
-              https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar \\
+            curl --fail --location --retry 5 --retry-all-errors \
+              https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar \
               --output "$jar"
           fi
           echo "APKTOOL_JAR=$PWD/$jar" >> "$GITHUB_ENV"
@@ -85,20 +85,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/wishdroid-decode"
-          java -jar "$APKTOOL_JAR" d -f -s \\
-            dist/wishdroid-tcltk-9.1.0-arm64.apk \\
+          java -jar "$APKTOOL_JAR" d -f -s \
+            dist/wishdroid-tcltk-9.1.0-arm64.apk \
             -o "$RUNNER_TEMP/wishdroid-decode"
-          python3 scripts/patch-file-associations.py \\
+          python3 scripts/patch-file-associations.py \
             "$RUNNER_TEMP/wishdroid-decode/AndroidManifest.xml"
-          python3 scripts/verify-file-associations.py \\
+          python3 scripts/verify-file-associations.py \
             "$RUNNER_TEMP/wishdroid-decode/AndroidManifest.xml"
-          java -jar "$APKTOOL_JAR" b \\
-            "$RUNNER_TEMP/wishdroid-decode" \\
+          java -jar "$APKTOOL_JAR" b \
+            "$RUNNER_TEMP/wishdroid-decode" \
             -o "$RUNNER_TEMP/wishdroid-associated.apk"
-          mv "$RUNNER_TEMP/wishdroid-associated.apk" \\
+          mv "$RUNNER_TEMP/wishdroid-associated.apk" \
             dist/wishdroid-tcltk-9.1.0-arm64.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree \\
-            dist/wishdroid-tcltk-9.1.0-arm64.apk AndroidManifest.xml \\
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree \
+            dist/wishdroid-tcltk-9.1.0-arm64.apk AndroidManifest.xml \
             | grep -E 'AndroWishLauncher|android.intent.action.(VIEW|SEND)|application/x-tcl|\\.tcl|\\.wish'
 
       - name: Set up Java 21
