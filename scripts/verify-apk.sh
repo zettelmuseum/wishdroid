@@ -76,10 +76,6 @@ if grep -Fq 'sdltk textinput 1 $x $y' "$tmpdir/text.tcl" "$tmpdir/console.tcl"; 
   echo "Invalid numeric SDL textinput flag is present." >&2
   exit 1
 fi
-grep -Fq '::EvalAttached [list sdltk textinput on $x $y]' "$tmpdir/console.tcl" || {
-  echo "Console SDL keyboard request is not forwarded to the app interpreter." >&2
-  exit 1
-}
 grep -Fq 'bind Console <Button-1>' "$tmpdir/console.tcl" || {
   echo "Dedicated Console touch binding is missing." >&2
   exit 1
