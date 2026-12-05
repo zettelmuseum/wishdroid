@@ -2,39 +2,25 @@
 set -euo pipefail
 
 APK="${1:-dist/wishdroid-tcltk-9.1.0-arm64.apk}"
-EXPECTED_SHA256="e0e91ad91186f415223f7998b23187a9ed006115da3ba7cf419b1b835f8ad80f"
-EXPECTED_SIZE="32451745"
+APKSIGNER="${APKSIGNER:-apksigner}"
 
 if [[ ! -f "$APK" ]]; then
   echo "APK not found: $APK" >&2
   exit 2
 fi
 
-actual_size="$(stat -c '%s' "$APK")"
-if [[ "$actual_size" != "$EXPECTED_SIZE" ]]; then
-  echo "Unexpected APK size: $actual_size (expected $EXPECTED_SIZE)" >&2
-  exit 1
-fi
-
-printf '%s  %s\n' "$EXPECTED_SHA256" "$APK" | sha256sum --check
-
 unzip -tq "$APK"
 entries="$(mktemp)"
-trap 'rm -f "$entries"' EXIT
+tmpdir="$(mktemp -d)"
+trap 'rm -f "$entries"; rm -rf "$tmpdir"' EXIT
 unzip -Z1 "$APK" > "$entries"
 
-grep -q '^assets/tcl9.1/' "$entries" || {
-  echo "Tcl 9.1 runtime assets are missing." >&2
-  exit 1
-}
-grep -q '^assets/sdl2tk9.1/' "$entries" || {
-  echo "Tk 9.1 runtime assets are missing." >&2
-  exit 1
-}
-grep -q '^lib/arm64-v8a/' "$entries" || {
-  echo "arm64-v8a native libraries are missing." >&2
-  exit 1
-}
+for path in assets/tcl9.1/ assets/sdl2tk9.1/ lib/arm64-v8a/; do
+  grep -q "^$path" "$entries" || {
+    echo "Required APK content is missing: $path" >&2
+    exit 1
+  }
+done
 
 native_count="$(grep -Ec '^lib/arm64-v8a/[^/]+\.so$' "$entries" || true)"
 if [[ "$native_count" != "84" ]]; then
@@ -42,4 +28,27 @@ if [[ "$native_count" != "84" ]]; then
   exit 1
 fi
 
-echo "Verified Tcl/Tk 9.1.0 Android APK ($native_count arm64 native libraries)."
+unzip -p "$APK" assets/sdl2tk9.1/text.tcl > "$tmpdir/text.tcl"
+unzip -p "$APK" assets/sdl2tk9.1/entry.tcl > "$tmpdir/entry.tcl"
+unzip -p "$APK" assets/sdl2tk9.1/ttk/entry.tcl > "$tmpdir/ttk-entry.tcl"
+
+grep -q 'proc ::tk::TextSetInput {w}' "$tmpdir/text.tcl" || {
+  echo "Tk Text SDL input helper is missing." >&2
+  exit 1
+}
+grep -q '::tk::TextSetInput \$w' "$tmpdir/text.tcl" || {
+  echo "Tk Text does not request the SDL keyboard on click." >&2
+  exit 1
+}
+grep -q '::tk::TextSetInput \$w' "$tmpdir/entry.tcl" || {
+  echo "Tk Entry does not request the SDL keyboard." >&2
+  exit 1
+}
+grep -q '::tk::TextSetInput \$w' "$tmpdir/ttk-entry.tcl" || {
+  echo "Ttk Entry does not request the SDL keyboard." >&2
+  exit 1
+}
+
+"$APKSIGNER" verify --verbose "$APK"
+echo "Verified signed Tcl/Tk 9.1.0 APK ($native_count arm64 native libraries)."
+sha256sum "$APK"
