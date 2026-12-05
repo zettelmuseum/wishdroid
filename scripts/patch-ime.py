@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore SDL soft-keyboard hooks omitted from the bundled Tk 9.1 scripts."""
+"""Restore SDL soft-keyboard activation in Tk 9.1 widgets and Console."""
 from __future__ import annotations
 
 import os
@@ -13,8 +13,8 @@ if APK is None or not APK.is_file():
     raise SystemExit("usage: patch-ime.py path/to/wishdroid.apk")
 
 HELPER = """# TextSetInput -- tell the SDL backend that this text widget is ready for
-# input. Stock Tk 9.1 does not know about the Android/SDL soft keyboard; the
-# SDL port must explicitly start text input after a widget receives focus.
+# input. The Tk console runs in a separate Tcl interpreter, so its request
+# must be forwarded through EvalAttached to the app interpreter.
 proc ::tk::TextSetInput {w} {
     if {[focus] ne $w} {
         return
@@ -29,7 +29,11 @@ proc ::tk::TextSetInput {w} {
     }]} {
         lassign [winfo pointerxy $w] x y
     }
-    catch {sdltk textinput 1 $x $y}
+    if {[llength [info commands ::EvalAttached]]} {
+        catch {::EvalAttached [list sdltk textinput on $x $y]}
+    } else {
+        catch {sdltk textinput on $x $y}
+    }
 }
 
 """
@@ -48,10 +52,17 @@ with zipfile.ZipFile(APK, "r") as source:
         "assets/sdl2tk9.1/text.tcl",
         "assets/sdl2tk9.1/entry.tcl",
         "assets/sdl2tk9.1/ttk/entry.tcl",
+        "assets/sdl2tk9.1/console.tcl",
     }
     missing = required - set(source.namelist())
     if missing:
         raise SystemExit("APK is missing Tk scripts: " + ", ".join(sorted(missing)))
+
+    console = source.read("assets/sdl2tk9.1/console.tcl")
+    if b"interp alias {} EvalAttached {} consoleinterp eval" not in console:
+        raise SystemExit(
+            "Tk Console EvalAttached bridge is missing; refusing an unverified IME patch"
+        )
 
     text = source.read("assets/sdl2tk9.1/text.tcl")
     text = replace_once(
@@ -114,4 +125,4 @@ with zipfile.ZipFile(APK, "r") as source:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
 
-print("Restored SDL keyboard activation in Tk Text, Entry and TEntry widgets.")
+print("Restored SDL keyboard activation in Tk Text, Entry, TEntry and Console.")
