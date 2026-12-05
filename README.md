@@ -25,13 +25,12 @@ ttk/entry.tcl scripts without the SDL text-input callbacks used by the
 Android backend. These callbacks are restored for ordinary Tk Text, Entry
 and Ttk Entry controls.
 
-The interactive Tk Console needs a separate touch binding. Its widget
-and event bindings run in the application interpreter; only entered prompt
-commands run in consoleinterp. The handler therefore calls sdltk directly,
-rather than EvalAttached (which evaluates in consoleinterp). The request
-runs after the tap has moved the insertion cursor and uses that cursor's
-screen coordinates. It does not depend on the Console's copied Text class
-binding to request the keyboard.
+The interactive Tk Console runs in a separate Tcl interpreter and does
+not have the native AndroWish sdltk command. Its touch handler uses the
+EvalAttached alias to call the command in the application interpreter. It
+probes command availability first, then tries the documented textinput
+switch and the numeric-boolean form used by the bundled AndroWish text
+widget code. The request runs after the tap has moved the insertion cursor.
 
 The APK verifier checks the Console-specific binding and forwarding code as
 well as the standard widget hooks. This is a static packaging check; the final
