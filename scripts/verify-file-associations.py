@@ -22,7 +22,7 @@ def has(action, scheme=None, mime=None, pattern=None):
     return False
 for scheme in ("file", "content"):
     for ext in ("tcl", "wish"):
-        pat = r".*\\." + ext
+        pat = r".*\." + ext
         assert has("android.intent.action.VIEW", scheme=scheme, pattern=pat), (scheme, ext)
 assert has("android.intent.action.VIEW", scheme="content", mime="application/x-tcl")
 assert has("android.intent.action.SEND", mime="application/x-tcl")
