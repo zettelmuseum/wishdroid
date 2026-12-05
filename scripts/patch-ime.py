@@ -33,10 +33,8 @@ proc ::tk::TextSetInput {w} {
 
 """
 
-CONSOLE_INPUT = """# Android SDL keyboard bridge for the interactive Console.
-# First try the Console interpreter's own sdltk command. If that command is
-# not available (or its SDL backend rejects the request), forward it to the
-# application interpreter through Tk's EvalAttached bridge.
+CONSOLE_INPUT = """# The Console widget and its Tk bindings belong to the app interpreter.
+# Only commands entered at the prompt are evaluated by consoleinterp.
 proc ::tk::ConsoleTextInput {w} {
     if {"SdlTkNoTextInput" in [bindtags $w]} {
         return
@@ -49,24 +47,13 @@ proc ::tk::ConsoleTextInput {w} {
         lassign [winfo pointerxy $w] x y
     }
 
-    # A Tcl command present in the attached application interpreter is not
-    # automatically visible in consoleinterp; test the local command first.
-    set directError "sdltk command is unavailable in the Console interpreter"
     if {[llength [info commands ::sdltk]]} {
-        if {![catch {::sdltk textinput on $x $y} directError]} {
-            return
+        if {[catch {::sdltk textinput on $x $y} err]} {
+            puts stderr "WishDroid: Console keyboard request failed: $err"
         }
+    } else {
+        puts stderr "WishDroid: Console keyboard request failed: sdltk command is unavailable in the app interpreter"
     }
-
-    set attachedError "EvalAttached bridge is unavailable"
-    if {[llength [info commands ::EvalAttached]]} {
-        if {![catch {
-            ::EvalAttached [list sdltk textinput on $x $y]
-        } attachedError]} {
-            return
-        }
-    }
-    puts stderr "WishDroid: Console keyboard request failed (Console interpreter: $directError; application interpreter: $attachedError)"
 }
 
 """
