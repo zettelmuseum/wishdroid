@@ -33,8 +33,9 @@ proc ::tk::TextSetInput {w} {
 
 """
 
-CONSOLE_INPUT = """# The Console widget and its Tk bindings belong to the app interpreter.
-# Only commands entered at the prompt are evaluated by consoleinterp.
+CONSOLE_INPUT = """# The interactive Console runs in its own Tcl interpreter.
+# EvalAttached executes a script in the application's interpreter, where the
+# AndroWish sdltk command and SDL backend are registered.
 proc ::tk::ConsoleTextInput {w} {
     if {"SdlTkNoTextInput" in [bindtags $w]} {
         return
@@ -47,12 +48,26 @@ proc ::tk::ConsoleTextInput {w} {
         lassign [winfo pointerxy $w] x y
     }
 
-    if {[llength [info commands ::sdltk]]} {
-        if {[catch {::sdltk textinput on $x $y} err]} {
-            puts stderr "WishDroid: Console keyboard request failed: $err"
+    if {![llength [info commands ::EvalAttached]]} {
+        puts stderr "WishDroid: Console keyboard request failed: EvalAttached bridge is unavailable"
+        return
+    }
+
+    if {[catch {::EvalAttached {info commands sdltk}} commands]} {
+        puts stderr "WishDroid: Console keyboard request failed: attached-interpreter probe failed: $commands"
+        return
+    }
+    if {![llength $commands]} {
+        set sdlFlag "unknown"
+        catch {set sdlFlag [::EvalAttached {expr {[info exists ::tk::sdltk] && $::tk::sdltk}}]}
+        puts stderr "WishDroid: Console keyboard request failed: attached interpreter has no sdltk command (SDL backend flag: $sdlFlag)"
+        return
+    }
+
+    if {[catch {::EvalAttached {sdltk textinput on}} firstError]} {
+        if {[catch {::EvalAttached {sdltk textinput 1}} secondError]} {
+            puts stderr "WishDroid: Console keyboard request failed: textinput on: $firstError; textinput 1: $secondError"
         }
-    } else {
-        puts stderr "WishDroid: Console keyboard request failed: sdltk command is unavailable in the app interpreter"
     }
 }
 
