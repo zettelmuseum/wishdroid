@@ -17,18 +17,18 @@ env:
   UPSTREAM_APK_URL: https://github.com/johnbuckman/androwish-tcl91/releases/download/v1.0b2/AndroWish-tcl91-1.0b2-arm64.apk
   UPSTREAM_APK_SHA256: e0e91ad91186f415223f7998b23187a9ed006115da3ba7cf419b1b835f8ad80f
   UPSTREAM_APK_SIZE: "32451745"
+  BUILD_TOOLS_VERSION: "36.0.0"
+  SIGNING_PASSWORD: wishdroid-ci-install-key-v1
 
 jobs:
   package:
-    name: Verify and package Tcl/Tk 9.1.0 APK
+    name: Patch and package Tcl/Tk 9.1.0 APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out WishDroid
         uses: actions/checkout@v4
 
-      # The APK is the only external input to this packaging workflow.
-      # Its cache key includes the pinned content digest, so changing the
-      # upstream binary necessarily creates a new cache entry.
+      # The only upstream binary is pinned by its full SHA-256 digest.
       - name: Cache pinned upstream APK
         uses: actions/cache@v4
         with:
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p .cache/wishdroid
+          mkdir -p .cache/wishdroid dist
           apk=".cache/wishdroid/AndroWish-tcl91-1.0b2-arm64.apk"
 
           if [[ -f "$apk" ]] && echo "${UPSTREAM_APK_SHA256}  $apk" | sha256sum --check --status; then
@@ -57,18 +57,84 @@ jobs:
             echo "Unexpected APK size: $actual_size (expected $UPSTREAM_APK_SIZE)" >&2
             exit 1
           fi
-
-          mkdir -p dist
+          echo "${UPSTREAM_APK_SHA256}  $apk" | sha256sum --check
+          unzip -tq "$apk"
           cp "$apk" dist/wishdroid-tcltk-9.1.0-arm64.apk
 
-      - name: Verify digest, APK structure and ABI
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Android build-tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/build-tools/36.0.0
+          key: ${{ runner.os }}-wishdroid-android-build-tools-36.0.0
+
+      - name: Install Android build-tools
         shell: bash
+        run: sdkmanager "build-tools;36.0.0"
+
+      - name: Cache WishDroid signing key
+        uses: actions/cache@v4
+        with:
+          path: .cache/signing
+          key: ${{ runner.os }}-wishdroid-signing-key-v1
+
+      - name: Restore SDL keyboard hooks in Tk scripts
+        shell: bash
+        run: python3 scripts/patch-ime.py dist/wishdroid-tcltk-9.1.0-arm64.apk
+
+      - name: Align and sign patched APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/signing
+          keystore=".cache/signing/wishdroid-ci.jks"
+
+          if [[ ! -s "$keystore" ]]; then
+            keytool -genkeypair -v \
+              -keystore "$keystore" \
+              -storetype JKS \
+              -alias wishdroid \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$SIGNING_PASSWORD" \
+              -keypass "$SIGNING_PASSWORD" \
+              -dname "CN=WishDroid CI, OU=Android, O=WishDroid, C=DE" \
+              -noprompt
+          fi
+
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
+          aligned="$RUNNER_TEMP/wishdroid-aligned.apk"
+          signed="$RUNNER_TEMP/wishdroid-signed.apk"
+
+          "$tools/zipalign" -f 4 \
+            dist/wishdroid-tcltk-9.1.0-arm64.apk "$aligned"
+          "$tools/apksigner" sign \
+            --ks "$keystore" --ks-key-alias wishdroid \
+            --ks-pass "pass:$SIGNING_PASSWORD" \
+            --key-pass "pass:$SIGNING_PASSWORD" \
+            --out "$signed" "$aligned"
+          mv "$signed" dist/wishdroid-tcltk-9.1.0-arm64.apk
+          "$tools/zipalign" -c 4 dist/wishdroid-tcltk-9.1.0-arm64.apk
+          "$tools/apksigner" verify --verbose --print-certs \
+            dist/wishdroid-tcltk-9.1.0-arm64.apk
+
+      - name: Verify APK structure, Tcl hooks and signature
+        shell: bash
+        env:
+          APKSIGNER: ${{ env.ANDROID_HOME }}/build-tools/36.0.0/apksigner
         run: bash scripts/verify-apk.sh dist/wishdroid-tcltk-9.1.0-arm64.apk
 
       - name: Publish APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: wishdroid-tcltk-9.1.0-arm64
+          name: wishdroid-tcltk-9.1.0-arm64-imefix
           path: dist/wishdroid-tcltk-9.1.0-arm64.apk
           if-no-files-found: error
           compression-level: 0
@@ -78,13 +144,15 @@ jobs:
         shell: bash
         run: |
           {
-            echo "## WishDroid package"
+            echo "## WishDroid — Android keyboard fix"
             echo
             echo "- Tcl/Tk: 9.1.0"
             echo "- Android ABI: arm64-v8a"
             echo "- Package: tk.tcl.wish.tcl91"
             echo "- Upstream: johnbuckman/androwish-tcl91 v1.0b2"
-            echo "- SHA-256: `$UPSTREAM_APK_SHA256`"
+            echo "- Fix: SDL text input is now requested by Tk Text, Entry and TEntry widgets"
+            echo "- Upstream APK SHA-256: `$UPSTREAM_APK_SHA256`"
             echo
-            echo "The artifact is a verified upstream APK; this workflow does not compile the native sources."
+            echo "This updates the Tcl/Tk script assets; native libraries are unchanged."
+            echo "The artifact is signed with the cached WishDroid CI key."
           } >> "$GITHUB_STEP_SUMMARY"
