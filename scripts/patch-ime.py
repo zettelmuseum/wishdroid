@@ -165,7 +165,7 @@ with zipfile.ZipFile(APK, "r") as source:
     os.close(fd)
     try:
         helper_data = HELPER_SO.read_bytes()
-        if len(helper_data) < 20 or helper_data[:4] != b"\\x7fELF":
+        if len(helper_data) < 20 or helper_data[:4] != bytes((0x7F, 0x45, 0x4C, 0x46)):
             raise SystemExit("SDL registration helper is not an ELF shared library")
         if helper_data[4] != 2 or helper_data[5] != 1 or int.from_bytes(helper_data[18:20], "little") != 183:
             raise SystemExit("SDL registration helper must be little-endian ELF64 AArch64")
