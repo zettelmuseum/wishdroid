@@ -64,14 +64,14 @@ grep -Fq 'proc ::tk::ConsoleTextInput {w}' "$tmpdir/console.tcl" || {
   echo "Dedicated Console SDL input procedure is missing." >&2
   exit 1
 }
-grep -Fq 'if {[llength [info commands ::sdltk]]}' "$tmpdir/console.tcl" || {
-  echo "Console-local SDL keyboard attempt is missing." >&2
-  exit 1
-}
 grep -Fq '::sdltk textinput on $x $y' "$tmpdir/console.tcl" || {
-  echo "Console-local SDL keyboard request is missing." >&2
+  echo "Direct application-interpreter Console keyboard request is missing." >&2
   exit 1
 }
+if grep -Fq 'EvalAttached [list sdltk textinput' "$tmpdir/console.tcl"; then
+  echo "Console keyboard request incorrectly enters consoleinterp through EvalAttached." >&2
+  exit 1
+fi
 if grep -Fq 'sdltk textinput 1 $x $y' "$tmpdir/text.tcl" "$tmpdir/console.tcl"; then
   echo "Invalid numeric SDL textinput flag is present." >&2
   exit 1
