@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore SDL soft-keyboard activation in Tk 9.1 widgets and Console."""
+"""Restore SDL soft-keyboard activation in Tk widgets and the separate Console."""
 from __future__ import annotations
 
 import os
@@ -12,13 +12,32 @@ APK = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 if APK is None or not APK.is_file():
     raise SystemExit("usage: patch-ime.py path/to/wishdroid.apk")
 
-HELPER = """# TextSetInput -- tell the SDL backend that this text widget is ready for
-# input. The Tk console runs in a separate Tcl interpreter, so its request
-# must be forwarded through EvalAttached to the app interpreter.
+HELPER = """# TextSetInput -- activate SDL text input for ordinary app widgets.
+# Tk's interactive Console runs in a separate Tcl interpreter and is handled
+# by the explicit Console binding in console.tcl.
 proc ::tk::TextSetInput {w} {
-    if {[focus] ne $w} {
+    if {"SdlTkNoTextInput" in [bindtags $w]} {
         return
     }
+    if {[catch {
+        lassign [$w bbox insert] x y
+        incr x [winfo rootx $w]
+        incr y [winfo rooty $w]
+    }]} {
+        lassign [winfo pointerxy $w] x y
+    }
+    if {![llength [info commands ::EvalAttached]]} {
+        catch {sdltk textinput 1 $x $y}
+    }
+}
+
+"""
+
+CONSOLE_INPUT = """# Android SDL keyboard bridge for the interactive Console.
+# The Console's Text widget belongs to consoleinterp, while sdltk is owned by
+# the application interpreter. Do not rely on the copied Text class binding:
+# attach a dedicated Console binding and forward the request explicitly.
+proc ::tk::ConsoleTextInput {w} {
     if {"SdlTkNoTextInput" in [bindtags $w]} {
         return
     }
@@ -30,9 +49,15 @@ proc ::tk::TextSetInput {w} {
         lassign [winfo pointerxy $w] x y
     }
     if {[llength [info commands ::EvalAttached]]} {
-        catch {::EvalAttached [list sdltk textinput on $x $y]}
-    } else {
-        catch {sdltk textinput on $x $y}
+        if {[catch {
+            ::EvalAttached [list sdltk textinput 1 $x $y]
+        } err]} {
+            puts stderr "WishDroid: Console keyboard request failed: $err"
+        }
+    } elseif {[llength [info commands sdltk]]} {
+        if {[catch {sdltk textinput 1 $x $y} err]} {
+            puts stderr "WishDroid: SDL keyboard request failed: $err"
+        }
     }
 }
 
@@ -57,12 +82,6 @@ with zipfile.ZipFile(APK, "r") as source:
     missing = required - set(source.namelist())
     if missing:
         raise SystemExit("APK is missing Tk scripts: " + ", ".join(sorted(missing)))
-
-    console = source.read("assets/sdl2tk9.1/console.tcl")
-    if b"interp alias {} EvalAttached {} consoleinterp eval" not in console:
-        raise SystemExit(
-            "Tk Console EvalAttached bridge is missing; refusing an unverified IME patch"
-        )
 
     text = source.read("assets/sdl2tk9.1/text.tcl")
     text = replace_once(
@@ -94,10 +113,30 @@ with zipfile.ZipFile(APK, "r") as source:
         "ttk/entry.tcl Press",
     )
 
+    console = source.read("assets/sdl2tk9.1/console.tcl")
+    console = replace_once(
+        console,
+        "interp alias {} EvalAttached {} consoleinterp eval\n",
+        "interp alias {} EvalAttached {} consoleinterp eval\n\n" + CONSOLE_INPUT,
+        "console EvalAttached bridge",
+    )
+    console = replace_once(
+        console,
+        "    foreach ev [bind Text] {\n\tbind Console $ev [bind Text $ev]\n    }\n",
+        "    foreach ev [bind Text] {\n\tbind Console $ev [bind Text $ev]\n    }\n"
+        "    bind Console <Button-1> {\n"
+        "\ttk::TextButton1 %W %x %y\n"
+        "\tafter idle [list ::tk::ConsoleTextInput %W]\n"
+        "\t%W tag remove sel 0.0 end\n"
+        "    }\n",
+        "console ConsoleBind Button-1",
+    )
+
     patched = {
         "assets/sdl2tk9.1/text.tcl": text,
         "assets/sdl2tk9.1/entry.tcl": entry,
         "assets/sdl2tk9.1/ttk/entry.tcl": ttk_entry,
+        "assets/sdl2tk9.1/console.tcl": console,
     }
 
     fd, temp_name = tempfile.mkstemp(
@@ -125,4 +164,4 @@ with zipfile.ZipFile(APK, "r") as source:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
 
-print("Restored SDL keyboard activation in Tk Text, Entry, TEntry and Console.")
+print("Installed SDL keyboard hooks in Tk Text, Entry, TEntry and Console.")
