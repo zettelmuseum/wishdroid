@@ -12,7 +12,7 @@ interpreter with windows and widgets, not a command-line-only Tcl shell.
 - **ABI:** arm64-v8a only
 - **Minimum Android:** API 21
 - **Target Android:** API 36
-- **Native libraries:** 84
+- **Native libraries:** 85 (84 upstream + one small WishDroid shim)
 - **Upstream build:** AndroWish Tcl/Tk 9.1.0, release v1.0b2
 
 The app opens to an interactive Tcl console. Tk scripts can create native
@@ -20,21 +20,27 @@ SDL-backed windows and standard Tk widgets.
 
 ## Android soft-keyboard fix
 
-The upstream APK shipped Tk 9.1's stock text.tcl, entry.tcl and
-ttk/entry.tcl scripts without the SDL text-input callbacks used by the
-Android backend. These callbacks are restored for ordinary Tk Text, Entry
-and Ttk Entry controls.
+The pinned upstream APK contains the SDL backend and the native
+`TkInitSdltkCmd` initializer, but its Tk 9.1 generic command table omitted
+the lazy-initialization entry that exposes the Tcl command `sdltk`. The
+native function was therefore present in `libtk.so`, but no Tcl interpreter
+registered the command.
 
-The interactive Tk Console runs in a separate Tcl interpreter and does
-not have the native AndroWish sdltk command. Its touch handler uses the
-EvalAttached alias to call the command in the application interpreter. It
-probes command availability first, then tries the documented textinput
-switch and the numeric-boolean form used by the bundled AndroWish text
-widget code. The request runs after the tap has moved the insertion cursor.
+WishDroid builds a tiny ARM64 companion library, linked against the APK's
+existing `libtk.so`. During `tk.tcl` startup it calls
+`TkInitSdltkCmd` with the current Tk main window, matching the original
+`PASSMAINWINDOW` registration contract. This registers the real SDL command
+ensemble; it does not emulate or replace the SDL keyboard backend.
 
-The APK verifier checks the Console-specific binding and forwarding code as
-well as the standard widget hooks. This is a static packaging check; the final
-soft-keyboard behavior still needs confirmation on the Android device.
+The Tk Text, Entry, Ttk Entry and interactive Console handlers then call
+`sdltk textinput on x y` directly in the interpreter that owns their Tk
+widgets. The Console tap handler does not route this native GUI request
+through the prompt interpreter.
+
+The APK verifier checks the native symbols, the helper's `libtk.so`
+dependency, 16 KiB ELF LOAD alignment, startup registration and the Tcl
+event bindings. These are packaging checks; actual keyboard display still
+requires confirmation on an Android device.
 
 ## Get the APK
 
@@ -56,10 +62,12 @@ The upstream Tcl/Tk 9.1.0 Android port is
 That public repository contains the port documentation and native build
 configuration, but not the complete AndroWish/Tcl/Tk source build tree.
 
-This workflow does **not** claim to compile the native interpreter from source.
-It checksum-verifies the upstream-built APK, patches the Tcl/Tk script assets,
-aligns and signs the result, and verifies the APK signature and native payload.
-It caches the pinned upstream APK, Android build-tools and the CI signing key.
+This workflow does **not** compile the Tcl/Tk interpreter or SDL backend from
+source. It checksum-verifies the upstream-built APK, compiles one small ARM64
+registration shim against the already-built `libtk.so`, patches the Tcl/Tk
+script assets, aligns and signs the result, and verifies the APK signature,
+native symbols and payload. It caches the pinned upstream APK, Android
+build-tools, Android NDK r27d and the CI signing key.
 
 ## Known upstream limitations
 

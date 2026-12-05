@@ -82,15 +82,42 @@ jobs:
         shell: bash
         run: sdkmanager "build-tools;36.0.0"
 
+      - name: Cache Android NDK r27d
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+          key: ${{ runner.os }}-wishdroid-android-ndk-r27d-27.3.13750724
+
+      - name: Install Android NDK r27d
+        shell: bash
+        run: sdkmanager "ndk;27.3.13750724"
+
+      - name: Build SDL command registration shim
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk_clang="$ANDROID_HOME/ndk/27.3.13750724/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          unzip -p dist/wishdroid-tcltk-9.1.0-arm64.apk lib/arm64-v8a/libtk.so > "$RUNNER_TEMP/libtk.so"
+
+          "$ndk_clang" --target=aarch64-linux-android21 \
+            -fPIC -shared -O2 \
+            -Wl,-soname,libwishdroid_sdlinit.so \
+            -Wl,-z,max-page-size=16384 \
+            -Wl,--no-undefined \
+            -L"$RUNNER_TEMP" scripts/sdlinit.c -ltk \
+            -o dist/libwishdroid_sdlinit.so
+
+          readelf -d dist/libwishdroid_sdlinit.so | grep -F "Shared library: [libtk.so]"
+
       - name: Cache WishDroid signing key
         uses: actions/cache@v4
         with:
           path: .cache/signing
           key: ${{ runner.os }}-wishdroid-signing-key-v1
 
-      - name: Restore SDL keyboard hooks in Tk scripts
+      - name: Register SDL command and restore Tk keyboard hooks
         shell: bash
-        run: python3 scripts/patch-ime.py dist/wishdroid-tcltk-9.1.0-arm64.apk
+        run: python3 scripts/patch-ime.py dist/wishdroid-tcltk-9.1.0-arm64.apk dist/libwishdroid_sdlinit.so
 
       - name: Align and sign patched APK
         shell: bash
@@ -152,9 +179,10 @@ jobs:
             echo "- Android ABI: arm64-v8a"
             echo "- Package: tk.tcl.wish.tcl91"
             echo "- Upstream: johnbuckman/androwish-tcl91 v1.0b2"
-            echo "- Fix: SDL text input is now requested by Tk Text, Entry and TEntry widgets"
+            echo "- Fix: registers the existing native sdltk command in the Tk interpreter; Console and text widgets call it directly"
+            echo "- Native libraries: 84 upstream plus one small ARM64 registration shim"
             echo "- Upstream APK SHA-256: `$UPSTREAM_APK_SHA256`"
             echo
-            echo "This updates the Tcl/Tk script assets; native libraries are unchanged."
+            echo "The Tcl/Tk interpreter and SDL backend are not rebuilt; a small NDK-compiled shim calls the existing TkInitSdltkCmd function."
             echo "The artifact is signed with the cached WishDroid CI key."
           } >> "$GITHUB_STEP_SUMMARY"
