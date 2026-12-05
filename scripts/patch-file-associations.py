@@ -43,13 +43,13 @@ def add_filter(action, scheme=None, mime=None, patterns=()):
 # File managers using file:// URIs.
 for ext in ("tcl", "wish"):
     add_filter("android.intent.action.VIEW", scheme="file",
-               patterns=(r".*\\." + ext,))
+               patterns=(r".*\." + ext,))
 # Modern Android file managers normally grant a content:// URI instead.
 for ext in ("tcl", "wish"):
     add_filter("android.intent.action.VIEW", scheme="content",
-               mime="text/plain", patterns=(r".*\\." + ext,))
+               mime="text/plain", patterns=(r".*\." + ext,))
     add_filter("android.intent.action.VIEW", scheme="content",
-               patterns=(r".*\\." + ext,))
+               patterns=(r".*\." + ext,))
 # Explicit Tcl MIME type for share/open-with providers.
 add_filter("android.intent.action.VIEW", scheme="content", mime="application/x-tcl")
 add_filter("android.intent.action.SEND", mime="application/x-tcl")
