@@ -64,8 +64,12 @@ grep -Fq 'proc ::tk::ConsoleTextInput {w}' "$tmpdir/console.tcl" || {
   echo "Dedicated Console SDL input procedure is missing." >&2
   exit 1
 }
-grep -Fq 'catch {sdltk textinput on $x $y}' "$tmpdir/console.tcl" || {
-  echo "Console SDL keyboard fallback is missing." >&2
+grep -Fq 'if {[llength [info commands ::sdltk]]}' "$tmpdir/console.tcl" || {
+  echo "Console-local SDL keyboard attempt is missing." >&2
+  exit 1
+}
+grep -Fq '::sdltk textinput on $x $y' "$tmpdir/console.tcl" || {
+  echo "Console-local SDL keyboard request is missing." >&2
   exit 1
 }
 if grep -Fq 'sdltk textinput 1 $x $y' "$tmpdir/text.tcl" "$tmpdir/console.tcl"; then
