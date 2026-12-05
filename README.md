@@ -22,21 +22,19 @@ SDL-backed windows and standard Tk widgets.
 
 The upstream APK shipped Tk 9.1's stock text.tcl, entry.tcl and
 ttk/entry.tcl scripts without the SDL text-input callbacks used by the
-Android backend. A tap could move the Tk insertion cursor and set focus, but
-never called sdltk textinput, so Android's on-screen keyboard was not asked
-to appear.
+Android backend. These callbacks are restored for ordinary Tk Text, Entry
+and Ttk Entry controls.
 
-The Tk Console needs one additional detail: Tk implements it in a separate Tcl
-interpreter. The sdltk command is registered in the app's main interpreter,
-not in the Console interpreter. The patched TextSetInput helper therefore
-detects Tk's ::EvalAttached bridge and forwards the keyboard request, including
-the insertion-cursor coordinates, to the main interpreter. Ordinary Tk Text,
-Entry and Ttk Entry widgets continue to call sdltk directly.
+The interactive Tk Console needs a separate touch binding. Tk implements it
+in a secondary Tcl interpreter, so the Console event now explicitly forwards
+the Android SDL keyboard request through Tk's EvalAttached bridge to the app
+interpreter. The request is made after the tap has moved the insertion cursor,
+and uses that cursor's screen coordinates. It does not depend on the Console's
+copied Text class binding to request the keyboard.
 
-The APK verifier checks both sides of this bridge: the forwarding call in
-text.tcl and the EvalAttached alias in console.tcl. This is a static
-packaging check; the final soft-keyboard behavior still needs confirmation on
-the Android device.
+The APK verifier checks the Console-specific binding and forwarding code as
+well as the standard widget hooks. This is a static packaging check; the final
+soft-keyboard behavior still needs confirmation on the Android device.
 
 ## Get the APK
 
