@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APK="${1:-dist/wishdroid-tcltk-9.1.0-arm64.apk}"
-APKSIGNER="${APKSIGNER:-apksigner}"
+APK="$*"
+if [[ -z "$APK" ]]; then
+  APK="dist/wishdroid-tcltk-9.1.0-arm64.apk"
+fi
+APKSIGNER="$(printenv APKSIGNER || printf apksigner)"
 
 if [[ ! -f "$APK" ]]; then
   echo "APK not found: $APK" >&2
@@ -31,9 +34,18 @@ fi
 unzip -p "$APK" assets/sdl2tk9.1/text.tcl > "$tmpdir/text.tcl"
 unzip -p "$APK" assets/sdl2tk9.1/entry.tcl > "$tmpdir/entry.tcl"
 unzip -p "$APK" assets/sdl2tk9.1/ttk/entry.tcl > "$tmpdir/ttk-entry.tcl"
+unzip -p "$APK" assets/sdl2tk9.1/console.tcl > "$tmpdir/console.tcl"
 
 grep -q 'proc ::tk::TextSetInput {w}' "$tmpdir/text.tcl" || {
   echo "Tk Text SDL input helper is missing." >&2
+  exit 1
+}
+grep -Fq '::EvalAttached [list sdltk textinput on $x $y]' "$tmpdir/text.tcl" || {
+  echo "Tk Console does not forward SDL input to the attached app interpreter." >&2
+  exit 1
+}
+grep -Fq 'catch {sdltk textinput on $x $y}' "$tmpdir/text.tcl" || {
+  echo "Tk Text direct SDL input fallback is missing." >&2
   exit 1
 }
 grep -q '::tk::TextSetInput \$w' "$tmpdir/text.tcl" || {
@@ -46,6 +58,10 @@ grep -q '::tk::TextSetInput \$w' "$tmpdir/entry.tcl" || {
 }
 grep -q '::tk::TextSetInput \$w' "$tmpdir/ttk-entry.tcl" || {
   echo "Ttk Entry does not request the SDL keyboard." >&2
+  exit 1
+}
+grep -Fq 'interp alias {} EvalAttached {} consoleinterp eval' "$tmpdir/console.tcl" || {
+  echo "Tk Console attached-interpreter bridge is missing." >&2
   exit 1
 }
 
