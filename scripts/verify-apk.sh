@@ -71,7 +71,7 @@ grep -Fq 'catch {sdltk textinput on $x $y}' "$tmpdir/console.tcl" || {
 if grep -Fq 'sdltk textinput 1 $x $y' "$tmpdir/text.tcl" "$tmpdir/console.tcl"; then
   echo "Invalid numeric SDL textinput flag is present." >&2
   exit 1
-}
+fi
 grep -Fq '::EvalAttached [list sdltk textinput on $x $y]' "$tmpdir/console.tcl" || {
   echo "Console SDL keyboard request is not forwarded to the app interpreter." >&2
   exit 1
