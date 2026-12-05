@@ -49,6 +49,8 @@ proc ::tk::ConsoleTextInput {w} {
         lassign [winfo pointerxy $w] x y
     }
 
+    # A Tcl command present in the attached application interpreter is not
+    # automatically visible in consoleinterp; test the local command first.
     set directError "sdltk command is unavailable in the Console interpreter"
     if {[llength [info commands ::sdltk]]} {
         if {![catch {::sdltk textinput on $x $y} directError]} {
