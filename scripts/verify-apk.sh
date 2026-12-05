@@ -40,7 +40,7 @@ grep -q 'proc ::tk::TextSetInput {w}' "$tmpdir/text.tcl" || {
   echo "Tk Text SDL input helper is missing." >&2
   exit 1
 }
-grep -Fq 'catch {sdltk textinput 1 $x $y}' "$tmpdir/text.tcl" || {
+grep -Fq 'catch {sdltk textinput on $x $y}' "$tmpdir/text.tcl" || {
   echo "Tk Text direct SDL input call is missing." >&2
   exit 1
 }
@@ -64,7 +64,15 @@ grep -Fq 'proc ::tk::ConsoleTextInput {w}' "$tmpdir/console.tcl" || {
   echo "Dedicated Console SDL input procedure is missing." >&2
   exit 1
 }
-grep -Fq '::EvalAttached [list sdltk textinput 1 $x $y]' "$tmpdir/console.tcl" || {
+grep -Fq 'catch {sdltk textinput on $x $y}' "$tmpdir/console.tcl" || {
+  echo "Console SDL keyboard fallback is missing." >&2
+  exit 1
+}
+if grep -Fq 'sdltk textinput 1 $x $y' "$tmpdir/text.tcl" "$tmpdir/console.tcl"; then
+  echo "Invalid numeric SDL textinput flag is present." >&2
+  exit 1
+}
+grep -Fq '::EvalAttached [list sdltk textinput on $x $y]' "$tmpdir/console.tcl" || {
   echo "Console SDL keyboard request is not forwarded to the app interpreter." >&2
   exit 1
 }

@@ -27,7 +27,7 @@ proc ::tk::TextSetInput {w} {
         lassign [winfo pointerxy $w] x y
     }
     if {![llength [info commands ::EvalAttached]]} {
-        catch {sdltk textinput 1 $x $y}
+        catch {sdltk textinput on $x $y}
     }
 }
 
@@ -50,12 +50,12 @@ proc ::tk::ConsoleTextInput {w} {
     }
     if {[llength [info commands ::EvalAttached]]} {
         if {[catch {
-            ::EvalAttached [list sdltk textinput 1 $x $y]
+            ::EvalAttached [list sdltk textinput on $x $y]
         } err]} {
             puts stderr "WishDroid: Console keyboard request failed: $err"
         }
     } elseif {[llength [info commands sdltk]]} {
-        if {[catch {sdltk textinput 1 $x $y} err]} {
+        if {[catch {sdltk textinput on $x $y} err]} {
             puts stderr "WishDroid: SDL keyboard request failed: $err"
         }
     }
