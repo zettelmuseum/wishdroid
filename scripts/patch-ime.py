@@ -98,6 +98,10 @@ if {$::tk::sdltk && ![catch {::sdltk viewport} ::wishdroid::initialViewport]} {
         set rootWidth [winfo width .]
         set rootHeight [winfo height .]
         if {$rootWidth < 2 || $rootHeight < 2} {
+            set rootWidth [winfo reqwidth .]
+            set rootHeight [winfo reqheight .]
+        }
+        if {$rootWidth < 2 || $rootHeight < 2} {
             return
         }
         if {[catch {
