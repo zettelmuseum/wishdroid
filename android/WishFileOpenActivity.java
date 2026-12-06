@@ -148,8 +148,15 @@ public final class WishFileOpenActivity extends Activity {
             input = new FileInputStream(file);
             byte[] raw = readAll(input);
             byte[] normalized = normalizeScriptEncoding(raw);
-            if (normalized == null) {
-                // Keep the original path for normal UTF-8 scripts, so relative
+            byte[] script = normalized != null ? normalized : raw;
+            byte[] aspectFixed = patchTicTacToeAspectRatio(script);
+            if (aspectFixed != null) {
+                Toast.makeText(this, "WishDroid: Tic-Tac-Toe quadratisch angepasst",
+                        Toast.LENGTH_SHORT).show();
+                File staged = writeScriptToCache(aspectFixed, file.getName());
+                launchInterpreter(staged.getAbsolutePath());
+            } else if (normalized == null) {
+                // Keep the original path for ordinary UTF-8 scripts, so relative
                 // file access and [info script] continue to work as expected.
                 launchInterpreter(file.getAbsolutePath());
             } else {
@@ -171,7 +178,13 @@ public final class WishFileOpenActivity extends Activity {
             if (input == null) throw new Exception("Content provider returned no stream");
             byte[] raw = readAll(input);
             byte[] normalized = normalizeScriptEncoding(raw);
-            File target = writeScriptToCache(normalized != null ? normalized : raw, name);
+            byte[] script = normalized != null ? normalized : raw;
+            byte[] aspectFixed = patchTicTacToeAspectRatio(script);
+            if (aspectFixed != null) {
+                Toast.makeText(this, "WishDroid: Tic-Tac-Toe quadratisch angepasst",
+                        Toast.LENGTH_SHORT).show();
+            }
+            File target = writeScriptToCache(aspectFixed != null ? aspectFixed : script, name);
             launchInterpreter(target.getAbsolutePath());
         } catch (Exception e) {
             showFailure("Could not read Tcl file: " + e.getMessage());
@@ -214,6 +227,46 @@ public final class WishFileOpenActivity extends Activity {
                     Charset.forName("windows-1252"));
             return legacy.getBytes(StandardCharsets.UTF_8);
         }
+    }
+
+    /**
+     * The Tcl Wiki Tic-Tac-Toe example scales its board independently to the
+     * canvas width and height. On a wide or tall Android display this stretches
+     * the 3x3 board. Stage a corrected copy that keeps the board square while
+     * retaining the full canvas scroll region. The user's original file is
+     * never modified. Only the exact known ReCenter code pattern is adjusted.
+     */
+    private byte[] patchTicTacToeAspectRatio(byte[] scriptBytes) {
+        String script = new String(scriptBytes, StandardCharsets.UTF_8);
+        if (!script.contains("proc ReCenter {W h w}") || !script.contains("DrawBoard 1")) {
+            return null;
+        }
+
+        String patternText =
+                "(?m)^([ \\t]*)set ::B\\(h2\\) \\[expr \\{\\$h / 2\\}\\]\\r?\\n"
+              + "\\1set ::B\\(w2\\) \\[expr \\{\\$w / 2\\}\\]\\r?\\n"
+              + "\\1\\$W config -scrollregion \\[list -\\$::B\\(w2\\) -\\$::B\\(h2\\) \\$::B\\(w2\\) \\$::B\\(h2\\)\\]\\r?\\n";
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(patternText);
+        java.util.regex.Matcher matcher = pattern.matcher(script);
+        if (!matcher.find()) return null;
+
+        int start = matcher.start();
+        int end = matcher.end();
+        String indent = matcher.group(1);
+        if (matcher.find()) return null;
+
+        String eol = script.contains("\\r\\n") ? "\\r\\n" : "\\n";
+        String replacement =
+                indent + "# Keep the 3x3 playing field square on any display." + eol
+              + indent + "set side [expr {min($h, $w) / 2}]" + eol
+              + indent + "set ::B(h2) $side" + eol
+              + indent + "set ::B(w2) $side" + eol
+              + indent + "set viewW2 [expr {$w / 2.0}]" + eol
+              + indent + "set viewH2 [expr {$h / 2.0}]" + eol
+              + indent + "$W config -scrollregion [list [expr {-$viewW2}] [expr {-$viewH2}] $viewW2 $viewH2]" + eol;
+
+        String patched = script.substring(0, start) + replacement + script.substring(end);
+        return patched.equals(script) ? null : patched.getBytes(StandardCharsets.UTF_8);
     }
 
     private File writeScriptToCache(byte[] data, String sourceName) throws Exception {
