@@ -22,21 +22,27 @@ def has(action, scheme=None, mime=None, pattern=None):
         if not any(x.get(A+"name") == action for x in f.findall("action")):
             continue
         for d in f.findall("data"):
-            if scheme and d.get(A+"scheme") != scheme:
+            if scheme is not None and d.get(A+"scheme") != scheme:
                 continue
-            if mime and d.get(A+"mimeType") != mime:
+            if mime is not None and d.get(A+"mimeType") != mime:
                 continue
-            if pattern and d.get(A+"pathPattern") != pattern:
+            if pattern is not None and d.get(A+"pathPattern") != pattern:
                 continue
             return True
     return False
 
+# This exact spelling is significant: one backslash escapes the dot in
+# Android's simple-glob pathPattern syntax.
 for scheme in ("file", "content"):
     for ext in ("tcl", "wish"):
-        pattern = r".*\\." + ext
+        pattern = r".*\." + ext
         assert has("android.intent.action.VIEW", scheme=scheme, pattern=pattern), (scheme, ext)
-assert has("android.intent.action.VIEW", scheme="content", mime="text/plain")
-assert has("android.intent.action.SEND", mime="text/plain")
-assert has("android.intent.action.VIEW", scheme="content", mime="application/x-tcl")
-assert has("android.intent.action.SEND", mime="application/x-tcl")
-print("Verified WishFileOpenActivity, MANAGE_EXTERNAL_STORAGE and all Tcl/Wish intent filters.")
+        for mime in ("text/plain", "application/x-tcl", "application/octet-stream"):
+            assert has("android.intent.action.VIEW", scheme=scheme,
+                       mime=mime, pattern=pattern), (scheme, mime, ext)
+
+for mime in ("text/plain", "text/*", "application/x-tcl", "application/octet-stream"):
+    assert has("android.intent.action.VIEW", scheme="content", mime=mime), ("VIEW", mime)
+    assert has("android.intent.action.SEND", mime=mime), ("SEND", mime)
+
+print("Verified exact Android .tcl/.wish path patterns, MIME variants and storage permission.")
