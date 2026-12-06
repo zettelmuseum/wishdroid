@@ -18,6 +18,16 @@ tmpdir="$(mktemp -d)"
 trap 'rm -f "$entries"; rm -rf "$tmpdir"' EXIT
 unzip -Z1 "$APK" > "$entries"
 
+grep -qx 'classes2.dex' "$entries" || {
+  echo "Dedicated Android Tcl file opener dex is missing." >&2
+  exit 1
+}
+unzip -p "$APK" classes2.dex > "$tmpdir/classes2.dex"
+strings "$tmpdir/classes2.dex" | grep -Fq 'Ltk/tcl/wish/WishFileOpenActivity;' || {
+  echo "WishFileOpenActivity class is missing from classes2.dex." >&2
+  exit 1
+}
+
 for path in assets/tcl9.1/ assets/sdl2tk9.1/ lib/arm64-v8a/; do
   grep -q "^$path" "$entries" || {
     echo "Required APK content is missing: $path" >&2
