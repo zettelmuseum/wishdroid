@@ -92,24 +92,22 @@ if {$::tk::sdltk && ![catch {::sdltk viewport} ::wishdroid::initialViewport]} {
         if {$current ne $initialViewport && $current ne $automaticViewport} {
             return
         }
-        set screenWidth [winfo screenwidth .]
-        set screenHeight [winfo screenheight .]
-        set rootWidth [winfo reqwidth .]
-        set rootHeight [winfo reqheight .]
-        if {$screenWidth < 2 || $screenHeight < 2 ||
-                $rootWidth < 2 || $rootHeight < 2} {
+        # The root window is the SDL virtual desktop. Map its complete
+        # current extent to the physical Android display; this handles both
+        # oversized and undersized root geometries without changing Tk widgets.
+        set rootWidth [winfo width .]
+        set rootHeight [winfo height .]
+        if {$rootWidth < 2 || $rootHeight < 2} {
             return
         }
-        if {$rootWidth > $screenWidth || $rootHeight > $screenHeight} {
-            if {[catch {
-                ::sdltk viewport 0 0 $rootWidth $rootHeight
-            } err]} {
-                puts stderr "WishDroid: automatic viewport fit failed: $err"
-                return
-            }
-            if {[catch {::sdltk viewport} automaticViewport]} {
-                set automaticViewport ""
-            }
+        if {[catch {
+            ::sdltk viewport 0 0 $rootWidth $rootHeight
+        } err]} {
+            puts stderr "WishDroid: automatic viewport fit failed: $err"
+            return
+        }
+        if {[catch {::sdltk viewport} automaticViewport]} {
+            set automaticViewport ""
         }
     }
     proc ::wishdroid::ScheduleViewportFit {} {
