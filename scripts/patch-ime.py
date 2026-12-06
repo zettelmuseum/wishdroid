@@ -71,58 +71,30 @@ if {![llength [info commands ::sdltk]]} {
 }
 set ::tk::sdltk [expr {[llength [info commands ::sdltk]] > 0}]
 
-# Fit oversized Tk applications to the Android display using AndroWish's
-# viewport API. Keep applications which explicitly change the viewport in
-# control; only adjust the initial/default viewport.
+# Fit the Tk root to the physical Android framebuffer. Unlike viewport,
+# sdltk root 0 0 actually resizes the root window to the device dimensions,
+# allowing pack/grid geometry to lay out widgets against the available screen.
 namespace eval ::wishdroid {
-    variable initialViewport ""
-    variable automaticViewport ""
-    variable viewportTimer ""
+    variable rootFitTimer ""
 }
-if {$::tk::sdltk && ![catch {::sdltk viewport} ::wishdroid::initialViewport]} {
-    proc ::wishdroid::FitViewport {} {
-        variable initialViewport
-        variable automaticViewport
+if {$::tk::sdltk} {
+    proc ::wishdroid::FitRootWindow {} {
         if {![winfo exists .] || ![llength [info commands ::sdltk]]} {
             return
         }
-        if {[catch {::sdltk viewport} current]} {
-            return
-        }
-        if {$current ne $initialViewport && $current ne $automaticViewport} {
-            return
-        }
-        # The root window is the SDL virtual desktop. Map its complete
-        # current extent to the physical Android display; this handles both
-        # oversized and undersized root geometries without changing Tk widgets.
-        set rootWidth [winfo width .]
-        set rootHeight [winfo height .]
-        if {$rootWidth < 2 || $rootHeight < 2} {
-            set rootWidth [winfo reqwidth .]
-            set rootHeight [winfo reqheight .]
-        }
-        if {$rootWidth < 2 || $rootHeight < 2} {
-            return
-        }
-        if {[catch {
-            ::sdltk viewport 0 0 $rootWidth $rootHeight
-        } err]} {
-            puts stderr "WishDroid: automatic viewport fit failed: $err"
-            return
-        }
-        if {[catch {::sdltk viewport} automaticViewport]} {
-            set automaticViewport ""
+        if {[catch {::sdltk root 0 0} err]} {
+            puts stderr "WishDroid: Android root resize failed: $err"
         }
     }
-    proc ::wishdroid::ScheduleViewportFit {} {
-        variable viewportTimer
-        if {$viewportTimer ne ""} {
-            after cancel $viewportTimer
+    proc ::wishdroid::ScheduleRootFit {} {
+        variable rootFitTimer
+        if {$rootFitTimer ne ""} {
+            after cancel $rootFitTimer
         }
-        set viewportTimer [after 250 ::wishdroid::FitViewport]
+        set rootFitTimer [after 250 ::wishdroid::FitRootWindow]
     }
-    bind . <Configure> +::wishdroid::ScheduleViewportFit
-    after 750 ::wishdroid::FitViewport
+    bind . <Configure> +::wishdroid::ScheduleRootFit
+    after 750 ::wishdroid::FitRootWindow
 }
 
 """
