@@ -8,6 +8,15 @@ manifest = Path(sys.argv[1])
 tree = ET.parse(manifest)
 root = tree.getroot()
 A = "{http://schemas.android.com/apk/res/android}"
+# Android 11+ special access: lets the app read shared-storage paths directly.
+# The user must still enable this in Android Settings; it cannot be granted silently.
+permission = "android.permission.MANAGE_EXTERNAL_STORAGE"
+if not any(x.tag == "uses-permission" and x.get(A + "name") == permission
+           for x in root.findall("uses-permission")):
+    node = ET.Element("uses-permission", {A + "name": permission})
+    app_index = list(root).index(root.find("application"))
+    root.insert(app_index, node)
+
 application = root.find("application")
 if application is None:
     raise SystemExit("AndroidManifest.xml has no application element")
