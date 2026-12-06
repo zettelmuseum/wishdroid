@@ -154,6 +154,12 @@ jobs:
           test -s "$android_jar"
           work="$RUNNER_TEMP/wishdroid-file-opener"
           mkdir -p "$work/classes" "$work/dex"
+          grep -Fq 'tk.tcl.wish.AndroWishLauncher' android/WishFileOpenActivity.java
+          grep -Fq 'setDataAndType(Uri.fromFile(new File(path)), "application/x-tcl")' android/WishFileOpenActivity.java
+          if grep -Fq 'setClassName(getPackageName(), INTERPRETER)' android/WishFileOpenActivity.java; then
+            echo "File opener must not bypass AndroWishLauncher." >&2
+            exit 1
+          fi
           javac -source 8 -target 8 -classpath "$android_jar" \
             -d "$work/classes" android/WishFileOpenActivity.java
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/d8" \
