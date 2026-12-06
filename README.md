@@ -20,11 +20,16 @@ SDL-backed windows and standard Tk widgets.
 
 Android file managers can open `.tcl` and `.wish` files directly with
 WishDroid. Use **Open with → WishDroid** (or set it as the default app).
-The launcher receives Android `ACTION_VIEW` intents for file/content URIs;
-files shared with the explicit `application/x-tcl` MIME type are supported
-through `ACTION_VIEW` and `ACTION_SEND`. The Tcl script is passed through
-AndroWish's existing launcher mechanism; no separate editor or file browser
-is added.
+A small dedicated Android activity receives `ACTION_VIEW` and `ACTION_SEND`
+intents. For `content://` URIs it copies the supplied stream into the app's
+private cache and passes that real path to the existing AndroWish interpreter.
+For readable `file://` URIs it passes the original path directly.
+
+If Android blocks a direct shared-storage path, WishDroid opens the system
+**All files access** settings. The user must enable this special access; Android
+does not allow the app to grant it silently. This permission is not needed for
+content-provider URIs that grant WishDroid read access. No separate editor or
+file browser is added.
 
 ## Android soft-keyboard fix
 
@@ -53,7 +58,7 @@ requires confirmation on an Android device.
 ## Get the APK
 
 Run **Actions → Android package** in this repository. Download the artifact
-wishdroid-tcltk-9.1.0-arm64-imefix from the successful workflow run.
+wishdroid-tcltk-9.1.0-arm64-fileopen from the successful workflow run.
 
 **First installation of this patched build:** it is signed with the WishDroid
 CI key, not the original upstream release key. Android therefore will not
@@ -75,7 +80,8 @@ source. It checksum-verifies the upstream-built APK, compiles one small ARM64
 registration shim against the already-built `libtk.so`, patches the Tcl/Tk
 script assets, aligns and signs the result, and verifies the APK signature,
 native symbols and payload. It caches the pinned upstream APK, Android
-build-tools, Android NDK r27d and the CI signing key.
+build-tools, Android NDK r27d and the CI signing key. Before each build, it
+deletes all previous workflow artifacts to stay within GitHub's artifact-storage limit.
 
 ## Known upstream limitations
 
