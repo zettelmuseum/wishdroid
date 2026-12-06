@@ -98,7 +98,6 @@ if {$::tk::sdltk} {
             puts stderr "WishDroid: invalid Android root size: $rootSize"
             return
         }
-        update idletasks
         # Explicitly map the entire Tk root to the full SDL display. This is
         # needed on framebuffer devices where a Tk toplevel has no WM to
         # negotiate geometry with.
@@ -108,13 +107,11 @@ if {$::tk::sdltk} {
             puts stderr "WishDroid: Android viewport fit failed: $err"
             return
         }
-        update idletasks
         incr rootFitCount
         puts stderr "WishDroid: Android display fit #$rootFitCount root=$rootSize screen=[winfo screenwidth .]x[winfo screenheight .] window=[winfo width .]x[winfo height .]"
     }
     after idle ::wishdroid::FitRootWindow
     after 600 ::wishdroid::FitRootWindow
-    bind . <<ViewportUpdate>> +{after idle ::wishdroid::FitRootWindow}
 }
 
 """
