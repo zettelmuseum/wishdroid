@@ -25,7 +25,6 @@ if opener is None:
     opener = ET.SubElement(application, "activity", {
         A + "name": activity_name,
         A + "exported": "true",
-        A + "noHistory": "true",
         A + "excludeFromRecents": "true",
         A + "theme": "@android:style/Theme.Translucent.NoTitleBar",
     })
