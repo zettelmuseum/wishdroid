@@ -24,6 +24,8 @@ for scheme in ("file", "content"):
     for ext in ("tcl", "wish"):
         pat = r".*\." + ext
         assert has("android.intent.action.VIEW", scheme=scheme, pattern=pat), (scheme, ext)
+assert has("android.intent.action.VIEW", scheme="content", mime="text/plain")
+assert has("android.intent.action.SEND", mime="text/plain")
 assert has("android.intent.action.VIEW", scheme="content", mime="application/x-tcl")
 assert has("android.intent.action.SEND", mime="application/x-tcl")
 print("Verified Android .tcl/.wish VIEW and application/x-tcl SEND filters.")
