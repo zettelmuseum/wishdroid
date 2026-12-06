@@ -46,6 +46,7 @@ unzip -p "$APK" assets/sdl2tk9.1/entry.tcl > "$tmpdir/entry.tcl"
 unzip -p "$APK" assets/sdl2tk9.1/ttk/entry.tcl > "$tmpdir/ttk-entry.tcl"
 unzip -p "$APK" assets/sdl2tk9.1/console.tcl > "$tmpdir/console.tcl"
 unzip -p "$APK" assets/sdl2tk9.1/tk.tcl > "$tmpdir/tk.tcl"
+unzip -p "$APK" assets/sdl2tk9.1/msgbox.tcl > "$tmpdir/msgbox.tcl"
 unzip -p "$APK" lib/arm64-v8a/libtk.so > "$tmpdir/libtk.so"
 unzip -p "$APK" lib/arm64-v8a/libwishdroid_sdlinit.so > "$tmpdir/libwishdroid_sdlinit.so"
 
@@ -98,8 +99,32 @@ grep -Fq '::sdltk root 0 0' "$tmpdir/tk.tcl" || {
   echo "Android root-window resize does not request the device screen size." >&2
   exit 1
 }
-grep -Fq 'catch {grab release $grab}' "$tmpdir/tk.tcl" || {
-  echo "SDL dialog cleanup does not tolerate a missing grab." >&2
+grep -Fq '::sdltk viewport 0 0 $rootWidth $rootHeight' "$tmpdir/tk.tcl" || {
+  echo "Android SDL viewport is not fitted to the resized root." >&2
+  exit 1
+}
+grep -Fq 'after idle ::wishdroid::FitRootWindow' "$tmpdir/tk.tcl" || {
+  echo "Android root resize is not performed immediately after Tk startup." >&2
+  exit 1
+}
+grep -Fq 'bind . <<ViewportUpdate>>' "$tmpdir/tk.tcl" || {
+  echo "Android root resize is not reapplied after viewport changes." >&2
+  exit 1
+}
+grep -Fq 'proc ::tk::MessageBox {args}' "$tmpdir/msgbox.tcl" || {
+  echo "WishDroid Android messagebox override is missing." >&2
+  exit 1
+}
+grep -Fq 'button $window.buttons.$name' "$tmpdir/msgbox.tcl" || {
+  echo "Android messagebox does not use classic Tk buttons." >&2
+  exit 1
+}
+grep -Fq '::tk::WishDroidMessageBoxFinish' "$tmpdir/msgbox.tcl" || {
+  echo "Android messagebox close callback is missing." >&2
+  exit 1
+}
+grep -Fq 'wm protocol $window WM_DELETE_WINDOW' "$tmpdir/msgbox.tcl" || {
+  echo "Android messagebox window-close handler is missing." >&2
   exit 1
 }
 if grep -Fq 'EvalAttached {sdltk textinput' "$tmpdir/console.tcl"; then
