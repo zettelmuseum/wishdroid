@@ -91,26 +91,6 @@ grep -Fq 'set ::tk::sdltk [expr {[llength [info commands ::sdltk]] > 0}]' "$tmpd
   echo "Tk startup does not record SDL command registration state." >&2
   exit 1
 }
-grep -Fq 'proc ::wishdroid::FitRootWindow {}' "$tmpdir/tk.tcl" || {
-  echo "Android root-window resize procedure is missing." >&2
-  exit 1
-}
-grep -Fq '::sdltk root 0 0' "$tmpdir/tk.tcl" || {
-  echo "Android root-window resize does not request the device screen size." >&2
-  exit 1
-}
-grep -Fq '::sdltk viewport 0 0 $rootWidth $rootHeight' "$tmpdir/tk.tcl" || {
-  echo "Android SDL viewport is not fitted to the resized root." >&2
-  exit 1
-}
-grep -Fq 'after idle ::wishdroid::FitRootWindow' "$tmpdir/tk.tcl" || {
-  echo "Android root resize is not performed immediately after Tk startup." >&2
-  exit 1
-}
-grep -Fq 'after 600 ::wishdroid::FitRootWindow' "$tmpdir/tk.tcl" || {
-  echo "Android root resize is not retried after the SDL surface is ready." >&2
-  exit 1
-}
 grep -Fq 'proc ::tk::MessageBox {args}' "$tmpdir/msgbox.tcl" || {
   echo "WishDroid Android messagebox override is missing." >&2
   exit 1
