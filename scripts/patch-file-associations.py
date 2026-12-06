@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add a dedicated Android activity for opening Tcl/Wish files."""
+"""Add robust Android intent filters for opening Tcl/Wish files."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -15,8 +15,8 @@ if application is None:
 permission = "android.permission.MANAGE_EXTERNAL_STORAGE"
 if not any(x.tag == "uses-permission" and x.get(A + "name") == permission
            for x in root.findall("uses-permission")):
-    node = ET.Element("uses-permission", {A + "name": permission})
-    root.insert(list(root).index(application), node)
+    root.insert(list(root).index(application),
+                ET.Element("uses-permission", {A + "name": permission}))
 
 activity_name = "tk.tcl.wish.WishFileOpenActivity"
 opener = next((x for x in application.findall("activity")
@@ -32,43 +32,38 @@ else:
     for old_filter in list(opener.findall("intent-filter")):
         opener.remove(old_filter)
 
-def add_filter(action, scheme=None, mime=None, patterns=()):
+def add_filter(action, scheme=None, mime=None, pattern=None):
     f = ET.SubElement(opener, "intent-filter")
     ET.SubElement(f, "action", {A + "name": action})
     ET.SubElement(f, "category", {
         A + "name": "android.intent.category.DEFAULT"
     })
-    data = {}
-    if scheme:
-        data[A + "scheme"] = scheme
-    if mime:
-        data[A + "mimeType"] = mime
-    if not patterns:
-        ET.SubElement(f, "data", data)
-    else:
-        for pattern in patterns:
-            attrs = dict(data)
-            attrs[A + "pathPattern"] = pattern
-            ET.SubElement(f, "data", attrs)
+    attrs = {}
+    if scheme is not None:
+        attrs[A + "scheme"] = scheme
+    if mime is not None:
+        attrs[A + "mimeType"] = mime
+    if pattern is not None:
+        attrs[A + "pathPattern"] = pattern
+    ET.SubElement(f, "data", attrs)
 
-# File managers that expose filesystem paths.
-for ext in ("tcl", "wish"):
-    add_filter("android.intent.action.VIEW", scheme="file",
-               patterns=(r".*\\." + ext,))
+# Android pathPattern uses a simple glob. A single backslash escapes the dot.
+extensions = (r".*\.tcl", r".*\.wish")
+for scheme in ("file", "content"):
+    for pattern in extensions:
+        add_filter("android.intent.action.VIEW", scheme=scheme, pattern=pattern)
+        # Some file managers attach a MIME type even to file:// intents.
+        for mime in ("text/plain", "application/x-tcl", "application/octet-stream"):
+            add_filter("android.intent.action.VIEW", scheme=scheme,
+                       mime=mime, pattern=pattern)
 
-# Modern Android providers expose content:// URIs and commonly label scripts
-# as plain text rather than application/x-tcl.
-for ext in ("tcl", "wish"):
-    add_filter("android.intent.action.VIEW", scheme="content",
-               mime="text/plain", patterns=(r".*\\." + ext,))
-    add_filter("android.intent.action.VIEW", scheme="content",
-               patterns=(r".*\\." + ext,))
-
-add_filter("android.intent.action.VIEW", scheme="content", mime="text/plain")
-add_filter("android.intent.action.SEND", mime="text/plain")
-add_filter("android.intent.action.VIEW", scheme="content", mime="application/x-tcl")
-add_filter("android.intent.action.SEND", mime="application/x-tcl")
+# Providers often omit the filename extension from content URIs. These MIME
+# fallbacks are deliberately limited to common text/script MIME types.
+for mime in ("text/plain", "text/*", "application/x-tcl",
+             "application/octet-stream"):
+    add_filter("android.intent.action.VIEW", scheme="content", mime=mime)
+    add_filter("android.intent.action.SEND", mime=mime)
 
 ET.indent(tree, space="    ")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
-print("Added WishFileOpenActivity with .tcl/.wish VIEW and text/Tcl SEND associations.")
+print("Added corrected .tcl/.wish path patterns and MIME fallbacks.")
