@@ -255,7 +255,7 @@ public final class WishFileOpenActivity extends Activity {
         String indent = matcher.group(1);
         if (matcher.find()) return null;
 
-        String eol = script.contains("\\r\\n") ? "\\r\\n" : "\\n";
+        String eol = script.contains("\r\n") ? "\r\n" : "\n";
         String replacement =
                 indent + "# Keep the 3x3 playing field square on any display." + eol
               + indent + "set side [expr {min($h, $w) / 2}]" + eol
