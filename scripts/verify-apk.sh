@@ -90,6 +90,18 @@ grep -Fq 'set ::tk::sdltk [expr {[llength [info commands ::sdltk]] > 0}]' "$tmpd
   echo "Tk startup does not record SDL command registration state." >&2
   exit 1
 }
+grep -Fq 'proc ::wishdroid::FitViewport {}' "$tmpdir/tk.tcl" || {
+  echo "Android screen-fit procedure is missing." >&2
+  exit 1
+}
+grep -Fq '::sdltk viewport 0 0 $rootWidth $rootHeight' "$tmpdir/tk.tcl" || {
+  echo "Android screen-fit does not size the SDL viewport to the Tk content." >&2
+  exit 1
+}
+grep -Fq 'catch {grab release $grab}' "$tmpdir/tk.tcl" || {
+  echo "SDL dialog cleanup does not tolerate a missing grab." >&2
+  exit 1
+}
 if grep -Fq 'EvalAttached {sdltk textinput' "$tmpdir/console.tcl"; then
   echo "Console keyboard tap incorrectly forwards the SDL command to consoleinterp." >&2
   exit 1
