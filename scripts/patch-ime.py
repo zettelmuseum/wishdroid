@@ -71,6 +71,55 @@ if {![llength [info commands ::sdltk]]} {
 }
 set ::tk::sdltk [expr {[llength [info commands ::sdltk]] > 0}]
 
+# Fit oversized Tk applications to the Android display using AndroWish's
+# viewport API. Keep applications which explicitly change the viewport in
+# control; only adjust the initial/default viewport.
+namespace eval ::wishdroid {
+    variable initialViewport ""
+    variable automaticViewport ""
+    variable viewportTimer ""
+}
+if {$::tk::sdltk} {
+    set ::wishdroid::initialViewport [::sdltk viewport]
+    proc ::wishdroid::FitViewport {} {
+        variable initialViewport
+        variable automaticViewport
+        if {![winfo exists .] || ![llength [info commands ::sdltk]]} {
+            return
+        }
+        set current [::sdltk viewport]
+        if {$current ne $initialViewport && $current ne $automaticViewport} {
+            return
+        }
+        set screenWidth [winfo screenwidth .]
+        set screenHeight [winfo screenheight .]
+        set rootWidth [winfo reqwidth .]
+        set rootHeight [winfo reqheight .]
+        if {$screenWidth < 2 || $screenHeight < 2 ||
+                $rootWidth < 2 || $rootHeight < 2} {
+            return
+        }
+        if {$rootWidth > $screenWidth || $rootHeight > $screenHeight} {
+            if {[catch {
+                ::sdltk viewport 0 0 $rootWidth $rootHeight
+            } err]} {
+                puts stderr "WishDroid: automatic viewport fit failed: $err"
+                return
+            }
+            set automaticViewport [::sdltk viewport]
+        }
+    }
+    proc ::wishdroid::ScheduleViewportFit {} {
+        variable viewportTimer
+        if {$viewportTimer ne ""} {
+            after cancel $viewportTimer
+        }
+        set viewportTimer [after 250 ::wishdroid::FitViewport]
+    }
+    bind . <Configure> +::wishdroid::ScheduleViewportFit
+    after 750 ::wishdroid::FitViewport
+}
+
 """
 
 
@@ -130,6 +179,20 @@ with zipfile.ZipFile(APK, "r") as source:
         "}\n# and a ::ttk namespace\n",
         "}\n\n" + SDL_INIT + "# and a ::ttk namespace\n",
         "tk.tcl SDL command registration",
+    )
+    tk = replace_once(
+        tk,
+        "    grab release $grab\n    if {[winfo exists $grab]} {",
+        "    # SDL/Android may reject a virtual-window grab. The messagebox\n"
+        "    # button can still complete its vwait; a failed release must not\n"
+        "    # abort cleanup before the dialog is destroyed.\n"
+        "    if {[llength [info commands ::sdltk]]} {\n"
+        "        catch {grab release $grab}\n"
+        "    } else {\n"
+        "        grab release $grab\n"
+        "    }\n"
+        "    if {[winfo exists $grab]} {",
+        "tk.tcl RestoreFocusGrab SDL cleanup",
     )
 
     console = source.read("assets/sdl2tk9.1/console.tcl")
