@@ -5,6 +5,9 @@ import xml.etree.ElementTree as ET
 
 root = ET.parse(sys.argv[1]).getroot()
 A = "{http://schemas.android.com/apk/res/android}"
+permission = "android.permission.MANAGE_EXTERNAL_STORAGE"
+assert any(x.tag == "uses-permission" and x.get(A+"name") == permission
+           for x in root.findall("uses-permission")), "MANAGE_EXTERNAL_STORAGE missing"
 app = root.find("application")
 activity = next((x for x in app.findall("activity")
                 if x.get(A+"name", "").endswith("AndroWishLauncher")), None)
