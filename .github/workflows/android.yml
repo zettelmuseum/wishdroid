@@ -93,7 +93,7 @@ jobs:
           echo "=== Launcher onCreate implementation ==="
           launcher="$(find "$RUNNER_TEMP/wishdroid-decode" -path '*/AndroWishLauncher.smali' -print -quit)"
           test -n "$launcher"
-          grep -n -A100 -B5 'onCreate(Landroid/os/Bundle;)V' "$launcher" | head -120
+          sed -n '1,260p' "$launcher"
           python3 scripts/patch-file-associations.py \
             "$RUNNER_TEMP/wishdroid-decode/AndroidManifest.xml"
           python3 scripts/verify-file-associations.py \
