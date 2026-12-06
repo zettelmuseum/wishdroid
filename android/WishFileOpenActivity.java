@@ -12,9 +12,17 @@ import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * Receives .tcl/.wish files from Android file managers and forwards a real
@@ -73,7 +81,7 @@ public final class WishFileOpenActivity extends Activity {
         if ("file".equalsIgnoreCase(scheme)) {
             File file = new File(pendingUri.getPath());
             if (file.isFile() && file.canRead()) {
-                launchInterpreter(file.getAbsolutePath());
+                processFile(file);
                 return;
             }
 
@@ -121,7 +129,7 @@ public final class WishFileOpenActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
                 File file = new File(pendingUri.getPath());
                 if (file.isFile() && file.canRead()) {
-                    launchInterpreter(file.getAbsolutePath());
+                    processFile(file);
                     return;
                 }
             }
@@ -129,36 +137,105 @@ public final class WishFileOpenActivity extends Activity {
         }
     }
 
+    /**
+     * Open ordinary files in place. If their bytes are not valid UTF-8 (for
+     * example a Windows-1252 script containing German umlauts), stage a
+     * UTF-8 copy so Tcl/Tk receives consistent source text.
+     */
+    private void processFile(File file) {
+        InputStream input = null;
+        try {
+            input = new FileInputStream(file);
+            byte[] raw = readAll(input);
+            byte[] normalized = normalizeScriptEncoding(raw);
+            if (normalized == null) {
+                // Keep the original path for normal UTF-8 scripts, so relative
+                // file access and [info script] continue to work as expected.
+                launchInterpreter(file.getAbsolutePath());
+            } else {
+                File staged = writeScriptToCache(normalized, file.getName());
+                launchInterpreter(staged.getAbsolutePath());
+            }
+        } catch (Exception e) {
+            showFailure("Could not read Tcl file: " + e.getMessage());
+        } finally {
+            try { if (input != null) input.close(); } catch (Exception ignored) {}
+        }
+    }
+
     private void copyContentUri() {
         InputStream input = null;
-        FileOutputStream output = null;
         try {
             String name = displayName(pendingUri);
-            String suffix = ".tcl";
-            if (name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".wish")) {
-                suffix = ".wish";
-            }
-            File dir = new File(getCacheDir(), "opened-scripts");
-            if (!dir.exists() && !dir.mkdirs()) {
-                throw new Exception("Cannot create script cache directory");
-            }
-            File target = File.createTempFile("script-", suffix, dir);
             input = getContentResolver().openInputStream(pendingUri);
             if (input == null) throw new Exception("Content provider returned no stream");
-            output = new FileOutputStream(target);
-            byte[] buffer = new byte[32768];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                output.write(buffer, 0, count);
-            }
-            output.flush();
+            byte[] raw = readAll(input);
+            byte[] normalized = normalizeScriptEncoding(raw);
+            File target = writeScriptToCache(normalized != null ? normalized : raw, name);
             launchInterpreter(target.getAbsolutePath());
         } catch (Exception e) {
             showFailure("Could not read Tcl file: " + e.getMessage());
         } finally {
             try { if (input != null) input.close(); } catch (Exception ignored) {}
-            try { if (output != null) output.close(); } catch (Exception ignored) {}
         }
+    }
+
+    private byte[] readAll(InputStream input) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[32768];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            output.write(buffer, 0, count);
+        }
+        return output.toByteArray();
+    }
+
+    /**
+     * Returns null when the input is already plain UTF-8. Otherwise returns
+     * UTF-8 bytes, decoding legacy non-UTF-8 Tcl files as Windows-1252.
+     * A UTF-8 BOM is removed because it is not part of a Tcl command.
+     */
+    private byte[] normalizeScriptEncoding(byte[] raw) throws Exception {
+        int offset = raw.length >= 3
+                && (raw[0] & 0xff) == 0xef
+                && (raw[1] & 0xff) == 0xbb
+                && (raw[2] & 0xff) == 0xbf ? 3 : 0;
+
+        try {
+            StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(raw, offset, raw.length - offset));
+
+            if (offset == 0) return null;
+            return Arrays.copyOfRange(raw, offset, raw.length);
+        } catch (CharacterCodingException invalidUtf8) {
+            String legacy = new String(raw, offset, raw.length - offset,
+                    Charset.forName("windows-1252"));
+            return legacy.getBytes(StandardCharsets.UTF_8);
+        }
+    }
+
+    private File writeScriptToCache(byte[] data, String sourceName) throws Exception {
+        String suffix = ".tcl";
+        if (sourceName != null
+                && sourceName.toLowerCase(java.util.Locale.ROOT).endsWith(".wish")) {
+            suffix = ".wish";
+        }
+        File dir = new File(getCacheDir(), "opened-scripts");
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new Exception("Cannot create script cache directory");
+        }
+        File target = File.createTempFile("script-", suffix, dir);
+        FileOutputStream output = null;
+        try {
+            output = new FileOutputStream(target);
+            output.write(data);
+            output.flush();
+        } finally {
+            if (output != null) output.close();
+        }
+        return target;
     }
 
     private String displayName(Uri uri) {
