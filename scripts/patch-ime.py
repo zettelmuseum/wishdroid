@@ -36,6 +36,8 @@ proc ::tk::TextSetInput {w} {
 
 """
 
+ANDROID_MESSAGEBOX = "# WishDroid Android message box implementation.\n# SDL's framebuffer backend does not provide reliable Tk modal grabs and\n# Ttk button hit handling for virtual toplevels. Use classic Tk buttons,\n# avoid grab/vwait cleanup coupling, and provide an in-dialog close control.\nproc ::tk::WishDroidMessageBoxFinish {resultVar result window} {\n    if {[winfo exists $window]} {\n        catch {destroy $window}\n    }\n    uplevel #0 [list set $resultVar $result]\n}\n\nproc ::tk::WishDroidMessageBoxDestroyed {window resultVar cancel actual} {\n    if {$actual eq $window && [uplevel #0 [list info exists $resultVar]]} {\n        if {[uplevel #0 [list set $resultVar]] eq \"__wishdroid_pending__\"} {\n            uplevel #0 [list set $resultVar $cancel]\n        }\n    }\n}\n\nproc ::tk::MessageBox {args} {\n    variable WishDroidMessageBoxSerial\n    if {![info exists WishDroidMessageBoxSerial]} {\n        set WishDroidMessageBoxSerial 0\n    }\n\n    array set opts {\n        -default \"\"\n        -detail \"\"\n        -icon info\n        -message \"\"\n        -parent .\n        -title \" \"\n        -type ok\n    }\n    if {[llength $args] % 2} {\n        return -code error \"value for [lindex $args end] missing\"\n    }\n    foreach {key value} $args {\n        if {![info exists opts($key)]} {\n            return -code error \"unknown option \\\"$key\\\"\"\n        }\n        set opts($key) $value\n    }\n    if {$opts(-icon) ni {info warning error question}} {\n        return -code error \"bad -icon value \\\"$opts(-icon)\\\"\"\n    }\n    if {![winfo exists $opts(-parent)]} {\n        return -code error \"bad window path name \\\"$opts(-parent)\\\"\"\n    }\n\n    switch -- $opts(-type) {\n        abortretryignore {\n            set names {abort retry ignore}\n            set labels {Abort Retry Ignore}\n            set cancel abort\n        }\n        ok {\n            set names {ok}\n            set labels {OK}\n            set cancel ok\n        }\n        okcancel {\n            set names {ok cancel}\n            set labels {OK Cancel}\n            set cancel cancel\n        }\n        retrycancel {\n            set names {retry cancel}\n            set labels {Retry Cancel}\n            set cancel cancel\n        }\n        yesno {\n            set names {yes no}\n            set labels {Yes No}\n            set cancel no\n        }\n        yesnocancel {\n            set names {yes no cancel}\n            set labels {Yes No Cancel}\n            set cancel cancel\n        }\n        default {\n            return -code error \"bad -type value \\\"$opts(-type)\\\"\"\n        }\n    }\n    if {$opts(-default) eq \"\"} {\n        set opts(-default) [lindex $names 0]\n    }\n    if {$opts(-default) ni $names} {\n        return -code error \"bad -default value \\\"$opts(-default)\\\"\"\n    }\n\n    set id [incr WishDroidMessageBoxSerial]\n    set window .__wishdroid_messagebox_$id\n    set resultVar ::tk::WishDroidMessageBoxResult($id)\n    set $resultVar __wishdroid_pending__\n\n    toplevel $window -class Dialog\n    wm title $window $opts(-title)\n    wm resizable $window 0 0\n    if {$opts(-parent) ne \".\"} {\n        catch {wm transient $window $opts(-parent)}\n    }\n\n    frame $window.header -bd 0\n    label $window.header.title -text $opts(-title) -anchor w\n    button $window.header.close -text \"X\" -width 3 \\\n        -command [list ::tk::WishDroidMessageBoxFinish $resultVar $cancel $window]\n    pack $window.header.title -side left -fill x -expand 1\n    pack $window.header.close -side right\n    pack $window.header -side top -fill x -padx 8 -pady 6\n\n    frame $window.content -bd 0\n    set wrap [expr {max(120, [winfo screenwidth .] - 48)}]\n    label $window.content.message -text $opts(-message) -justify left \\\n        -anchor nw -wraplength $wrap\n    pack $window.content.message -side top -fill both -expand 1 -padx 12 -pady 8\n    if {$opts(-detail) ne \"\"} {\n        label $window.content.detail -text $opts(-detail) -justify left \\\n            -anchor nw -wraplength $wrap\n        pack $window.content.detail -side top -fill x -padx 12 -pady 4\n    }\n    pack $window.content -side top -fill both -expand 1\n\n    frame $window.buttons -bd 0\n    foreach name $names labelText $labels {\n        button $window.buttons.$name -text $labelText -width 9 \\\n            -command [list ::tk::WishDroidMessageBoxFinish $resultVar $name $window]\n        pack $window.buttons.$name -side left -padx 6 -pady 8\n    }\n    pack $window.buttons -side bottom -fill x\n\n    wm protocol $window WM_DELETE_WINDOW \\\n        [list ::tk::WishDroidMessageBoxFinish $resultVar $cancel $window]\n    bind $window <Escape> \\\n        [list ::tk::WishDroidMessageBoxFinish $resultVar $cancel $window]\n    bind $window <Destroy> \\\n        [list ::tk::WishDroidMessageBoxDestroyed $window $resultVar $cancel %W]\n    bind $window <Return> \\\n        [list $window.buttons.$opts(-default) invoke]\n\n    update idletasks\n    set reqWidth [winfo reqwidth $window]\n    set reqHeight [winfo reqheight $window]\n    set screenWidth [winfo screenwidth $window]\n    set screenHeight [winfo screenheight $window]\n    set x [expr {max(0, ($screenWidth - $reqWidth) / 2)}]\n    set y [expr {max(0, ($screenHeight - $reqHeight) / 2)}]\n    wm geometry $window +$x+$y\n    wm deiconify $window\n    raise $window\n    focus $window.buttons.$opts(-default)\n\n    # No grab: touch events must be delivered to the visible classic buttons.\n    vwait $resultVar\n    set result [set $resultVar]\n    unset $resultVar\n    return $result\n}\n\n"
+
 CONSOLE_INPUT = """# The Console widget and its binding belong to the Tk application interpreter.
 # Registering sdltk in this interpreter lets the tap handler call the SDL
 # backend directly; EvalAttached is for evaluating prompt commands elsewhere.
@@ -71,30 +73,45 @@ if {![llength [info commands ::sdltk]]} {
 }
 set ::tk::sdltk [expr {[llength [info commands ::sdltk]] > 0}]
 
-# Fit the Tk root to the physical Android framebuffer. Unlike viewport,
-# sdltk root 0 0 actually resizes the root window to the device dimensions,
-# allowing pack/grid geometry to lay out widgets against the available screen.
+# Match the Tk root and SDL viewport to the Android framebuffer.
+# Do this immediately after Tk initialization, then once more after the SDL
+# surface has settled. Re-apply when Android reports a viewport/screen change.
 namespace eval ::wishdroid {
-    variable rootFitTimer ""
+    variable rootFitCount 0
 }
 if {$::tk::sdltk} {
     proc ::wishdroid::FitRootWindow {} {
+        variable rootFitCount
         if {![winfo exists .] || ![llength [info commands ::sdltk]]} {
             return
         }
         if {[catch {::sdltk root 0 0} err]} {
             puts stderr "WishDroid: Android root resize failed: $err"
+            return
         }
-    }
-    proc ::wishdroid::ScheduleRootFit {} {
-        variable rootFitTimer
-        if {$rootFitTimer ne ""} {
-            after cancel $rootFitTimer
+        if {[catch {::sdltk root} rootSize] || [llength $rootSize] != 2} {
+            puts stderr "WishDroid: cannot query Android root size"
+            return
         }
-        set rootFitTimer [after 250 ::wishdroid::FitRootWindow]
+        lassign $rootSize rootWidth rootHeight
+        if {$rootWidth < 2 || $rootHeight < 2} {
+            puts stderr "WishDroid: invalid Android root size: $rootSize"
+            return
+        }
+        # The root command changes the Tk drawable size; viewport maps that
+        # complete drawable back to the device screen at a 1:1 logical size.
+        if {[catch {
+            ::sdltk viewport 0 0 $rootWidth $rootHeight
+        } err]} {
+            puts stderr "WishDroid: Android viewport fit failed: $err"
+            return
+        }
+        incr rootFitCount
+        puts stderr "WishDroid: Android display fit #$rootFitCount root=$rootSize screen=[winfo screenwidth .]x[winfo screenheight .] window=[winfo width .]x[winfo height .]"
     }
-    bind . <Configure> +::wishdroid::ScheduleRootFit
-    after 750 ::wishdroid::FitRootWindow
+    after idle ::wishdroid::FitRootWindow
+    after 600 ::wishdroid::FitRootWindow
+    bind . <<ViewportUpdate>> +{after idle ::wishdroid::FitRootWindow}
 }
 
 """
@@ -115,6 +132,7 @@ with zipfile.ZipFile(APK, "r") as source:
         "assets/sdl2tk9.1/ttk/entry.tcl",
         "assets/sdl2tk9.1/console.tcl",
         "assets/sdl2tk9.1/tk.tcl",
+        "assets/sdl2tk9.1/msgbox.tcl",
     }
     missing = required - set(source.namelist())
     if missing:
@@ -172,6 +190,11 @@ with zipfile.ZipFile(APK, "r") as source:
         "tk.tcl RestoreFocusGrab SDL cleanup",
     )
 
+    msgbox = source.read("assets/sdl2tk9.1/msgbox.tcl")
+    if "WishDroid Android message box implementation" in msgbox.decode("utf-8"):
+        raise SystemExit("WishDroid message box patch is already present")
+    msgbox += b"\n" + ANDROID_MESSAGEBOX.encode("utf-8")
+
     console = source.read("assets/sdl2tk9.1/console.tcl")
     console = replace_once(
         console,
@@ -197,6 +220,7 @@ with zipfile.ZipFile(APK, "r") as source:
         "assets/sdl2tk9.1/entry.tcl": entry,
         "assets/sdl2tk9.1/ttk/entry.tcl": ttk_entry,
         "assets/sdl2tk9.1/console.tcl": console,
+        "assets/sdl2tk9.1/msgbox.tcl": msgbox,
     }
 
     fd, temp_name = tempfile.mkstemp(
