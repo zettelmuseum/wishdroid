@@ -107,8 +107,8 @@ grep -Fq 'after idle ::wishdroid::FitRootWindow' "$tmpdir/tk.tcl" || {
   echo "Android root resize is not performed immediately after Tk startup." >&2
   exit 1
 }
-grep -Fq 'bind . <<ViewportUpdate>>' "$tmpdir/tk.tcl" || {
-  echo "Android root resize is not reapplied after viewport changes." >&2
+grep -Fq 'after 600 ::wishdroid::FitRootWindow' "$tmpdir/tk.tcl" || {
+  echo "Android root resize is not retried after the SDL surface is ready." >&2
   exit 1
 }
 grep -Fq 'proc ::tk::MessageBox {args}' "$tmpdir/msgbox.tcl" || {
