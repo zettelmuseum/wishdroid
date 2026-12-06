@@ -48,7 +48,7 @@ def add_filter(action, scheme=None, mime=None, pattern=None):
     ET.SubElement(f, "data", attrs)
 
 # Android pathPattern uses a simple glob. A single backslash escapes the dot.
-extensions = (r".*\.tcl", r".*\.wish")
+extensions = tuple(".*" + chr(92) + "." + ext for ext in ("tcl", "wish"))
 for scheme in ("file", "content"):
     for pattern in extensions:
         add_filter("android.intent.action.VIEW", scheme=scheme, pattern=pattern)
