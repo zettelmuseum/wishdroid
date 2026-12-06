@@ -98,14 +98,17 @@ if {$::tk::sdltk} {
             puts stderr "WishDroid: invalid Android root size: $rootSize"
             return
         }
-        # The root command changes the Tk drawable size; viewport maps that
-        # complete drawable back to the device screen at a 1:1 logical size.
+        update idletasks
+        # Explicitly map the entire Tk root to the full SDL display. This is
+        # needed on framebuffer devices where a Tk toplevel has no WM to
+        # negotiate geometry with.
         if {[catch {
             ::sdltk viewport 0 0 $rootWidth $rootHeight
         } err]} {
             puts stderr "WishDroid: Android viewport fit failed: $err"
             return
         }
+        update idletasks
         incr rootFitCount
         puts stderr "WishDroid: Android display fit #$rootFitCount root=$rootSize screen=[winfo screenwidth .]x[winfo screenheight .] window=[winfo width .]x[winfo height .]"
     }
