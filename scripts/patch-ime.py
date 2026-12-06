@@ -79,15 +79,16 @@ namespace eval ::wishdroid {
     variable automaticViewport ""
     variable viewportTimer ""
 }
-if {$::tk::sdltk} {
-    set ::wishdroid::initialViewport [::sdltk viewport]
+if {$::tk::sdltk && ![catch {::sdltk viewport} ::wishdroid::initialViewport]} {
     proc ::wishdroid::FitViewport {} {
         variable initialViewport
         variable automaticViewport
         if {![winfo exists .] || ![llength [info commands ::sdltk]]} {
             return
         }
-        set current [::sdltk viewport]
+        if {[catch {::sdltk viewport} current]} {
+            return
+        }
         if {$current ne $initialViewport && $current ne $automaticViewport} {
             return
         }
@@ -106,7 +107,9 @@ if {$::tk::sdltk} {
                 puts stderr "WishDroid: automatic viewport fit failed: $err"
                 return
             }
-            set automaticViewport [::sdltk viewport]
+            if {[catch {::sdltk viewport} automaticViewport]} {
+                set automaticViewport ""
+            }
         }
     }
     proc ::wishdroid::ScheduleViewportFit {} {
