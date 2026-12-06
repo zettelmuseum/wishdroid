@@ -50,6 +50,11 @@ for ext in ("tcl", "wish"):
                mime="text/plain", patterns=(r".*\." + ext,))
     add_filter("android.intent.action.VIEW", scheme="content",
                patterns=(r".*\." + ext,))
+# Providers often report Tcl files as plain text and expose no usable filename
+# in the content URI. Keep a MIME-only fallback in addition to extension filters.
+add_filter("android.intent.action.VIEW", scheme="content", mime="text/plain")
+add_filter("android.intent.action.SEND", mime="text/plain")
+
 # Explicit Tcl MIME type for share/open-with providers.
 add_filter("android.intent.action.VIEW", scheme="content", mime="application/x-tcl")
 add_filter("android.intent.action.SEND", mime="application/x-tcl")
