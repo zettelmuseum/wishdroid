@@ -35,7 +35,7 @@ def has(action, scheme=None, mime=None, pattern=None):
 # Android's simple-glob pathPattern syntax.
 for scheme in ("file", "content"):
     for ext in ("tcl", "wish"):
-        pattern = r".*\." + ext
+        pattern = ".*" + chr(92) + "." + ext
         assert has("android.intent.action.VIEW", scheme=scheme, pattern=pattern), (scheme, ext)
         for mime in ("text/plain", "application/x-tcl", "application/octet-stream"):
             assert has("android.intent.action.VIEW", scheme=scheme,
