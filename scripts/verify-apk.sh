@@ -90,12 +90,12 @@ grep -Fq 'set ::tk::sdltk [expr {[llength [info commands ::sdltk]] > 0}]' "$tmpd
   echo "Tk startup does not record SDL command registration state." >&2
   exit 1
 }
-grep -Fq 'proc ::wishdroid::FitViewport {}' "$tmpdir/tk.tcl" || {
-  echo "Android screen-fit procedure is missing." >&2
+grep -Fq 'proc ::wishdroid::FitRootWindow {}' "$tmpdir/tk.tcl" || {
+  echo "Android root-window resize procedure is missing." >&2
   exit 1
 }
-grep -Fq '::sdltk viewport 0 0 $rootWidth $rootHeight' "$tmpdir/tk.tcl" || {
-  echo "Android screen-fit does not size the SDL viewport to the Tk content." >&2
+grep -Fq '::sdltk root 0 0' "$tmpdir/tk.tcl" || {
+  echo "Android root-window resize does not request the device screen size." >&2
   exit 1
 }
 grep -Fq 'catch {grab release $grab}' "$tmpdir/tk.tcl" || {
