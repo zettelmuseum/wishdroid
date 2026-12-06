@@ -179,9 +179,13 @@ public final class WishFileOpenActivity extends Activity {
     private void launchInterpreter(String path) {
         if (interpreterStarted) return;
         interpreterStarted = true;
-        Intent launch = new Intent();
-        launch.setClassName(getPackageName(), INTERPRETER);
-        launch.putExtra("arg", path);
+        // Use the upstream intent dispatcher. AndroWishLauncher is the
+        // component that translates ACTION_VIEW + data URI into the startup
+        // file passed to the native interpreter. Starting AndroWish directly
+        // with an "arg" extra bypasses that contract and opens no script.
+        Intent launch = new Intent(Intent.ACTION_VIEW);
+        launch.setClassName(getPackageName(), "tk.tcl.wish.AndroWishLauncher");
+        launch.setDataAndType(Uri.fromFile(new File(path)), "application/x-tcl");
         launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         try {
             startActivity(launch);
