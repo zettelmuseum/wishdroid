@@ -73,46 +73,7 @@ if {![llength [info commands ::sdltk]]} {
 }
 set ::tk::sdltk [expr {[llength [info commands ::sdltk]] > 0}]
 
-# Match the Tk root and SDL viewport to the Android framebuffer.
-# Do this immediately after Tk initialization, then once more after the SDL
-# surface has settled. Re-apply when Android reports a viewport/screen change.
-namespace eval ::wishdroid {
-    variable rootFitCount 0
-}
-if {$::tk::sdltk} {
-    proc ::wishdroid::FitRootWindow {} {
-        variable rootFitCount
-        if {![winfo exists .] || ![llength [info commands ::sdltk]]} {
-            return
-        }
-        if {[catch {::sdltk root 0 0} err]} {
-            puts stderr "WishDroid: Android root resize failed: $err"
-            return
-        }
-        if {[catch {::sdltk root} rootSize] || [llength $rootSize] != 2} {
-            puts stderr "WishDroid: cannot query Android root size"
-            return
-        }
-        lassign $rootSize rootWidth rootHeight
-        if {$rootWidth < 2 || $rootHeight < 2} {
-            puts stderr "WishDroid: invalid Android root size: $rootSize"
-            return
-        }
-        # Explicitly map the entire Tk root to the full SDL display. This is
-        # needed on framebuffer devices where a Tk toplevel has no WM to
-        # negotiate geometry with.
-        if {[catch {
-            ::sdltk viewport 0 0 $rootWidth $rootHeight
-        } err]} {
-            puts stderr "WishDroid: Android viewport fit failed: $err"
-            return
-        }
-        incr rootFitCount
-        puts stderr "WishDroid: Android display fit #$rootFitCount root=$rootSize screen=[winfo screenwidth .]x[winfo screenheight .] window=[winfo width .]x[winfo height .]"
-    }
-    after idle ::wishdroid::FitRootWindow
-    after 600 ::wishdroid::FitRootWindow
-}
+
 
 """
 
